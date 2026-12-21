@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Tìm phim - MovieMatch{% endblock %}
+{% block content %}
+<section class="hero">
+  <p class="eyebrow">MovieLens Recommender</p>
+  <h1>Khám phá phim có gu đánh giá tương đồng</h1>
+  <p class="lead">
+    Tìm theo tên phim để xem danh sách gợi ý tối ưu từ ma trận thưa đã chuẩn hóa theo mức độ khắt khe của từng người dùng.
+  </p>
+  <form class="search" method="get" action="/">
+    <input name="q" value="{{ query }}" placeholder="Ví dụ: Toy Story, Matrix, Inception..." required>
+    <button class="btn" type="submit">Tìm phim</button>
+  </form>
+</section>
+
+{% if query %}
+<section>
+  <div class="section-head">
+    <h2>Kết quả cho “{{ query }}”</h2>
+    <span class="section-meta">{{ movies | length }} phim</span>
+  </div>
+
+  {% if movies %}
+  <div class="grid">
+    {% for movie in movies %}
+    <a class="card" href="/recommendations/{{ movie.movie_id }}">
+      <div class="card-top">
+        <h3>{{ movie.title }}</h3>
+      </div>
+      <div class="genres">
+        {% for g in movie.genres.split('|')[:3] if g and g != '(no genres listed)' %}
+          <span class="genre-tag">{{ g }}</span>
+        {% endfor %}
+      </div>
+      <div class="meta-row">
+        <span class="rating-chip">★ {{ "%.2f" | format(movie.average_rating) }}/5</span>
+        <span>{{ movie.rating_count }} lượt đánh giá</span>
+      </div>
+    </a>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty-state">Không tìm thấy phim phù hợp với từ khóa này.</div>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

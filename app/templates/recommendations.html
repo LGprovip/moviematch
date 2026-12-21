@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Gợi ý cho {{ movie.title }} - MovieMatch{% endblock %}
+{% block content %}
+<a class="back-link" href="/">&larr; Quay lại tìm phim</a>
+
+<section class="selected">
+  <p class="eyebrow">Phim đã chọn</p>
+  <h1>{{ movie.title }}</h1>
+  <div class="genres">
+    {% for g in movie.genres.split('|') if g and g != '(no genres listed)' %}
+      <span class="genre-tag">{{ g }}</span>
+    {% endfor %}
+  </div>
+
+  <div class="selected-actions">
+    <span class="rating-chip">★ {{ "%.2f" | format(movie.average_rating) }}/5</span>
+    <span class="section-meta">{{ movie.rating_count }} lượt đánh giá</span>
+
+    {% if current_user %}
+      <form class="inline-form" method="post" action="/favorites/{{ movie.movie_id }}/toggle">
+        <button class="btn-sm {% if is_favorite %}btn-saved{% endif %}" type="submit">
+          {% if is_favorite %}✓ Đã lưu yêu thích{% else %}+ Lưu vào yêu thích{% endif %}
+        </button>
+      </form>
+    {% else %}
+      <a class="btn-ghost" href="/login">Đăng nhập để lưu phim</a>
+    {% endif %}
+  </div>
+</section>
+
+<div class="section-head">
+  <h2>Phim tương tự</h2>
+  <span class="section-meta">{{ recommendations | length }} gợi ý</span>
+</div>
+
+{% if recommendations %}
+<div class="grid">
+  {% for item in recommendations %}
+  {% set pct = ((item.similarity if item.similarity > 0 else 0) * 100) | round(0) | int %}
+  {% set pct = 100 if pct > 100 else pct %}
+  <a class="card" href="/recommendations/{{ item.movie_id }}">
+    <div class="card-top">
+      <h3>{{ item.title }}</h3>
+      <span class="rank-pill">#{{ item.rank }}</span>
+    </div>
+    <div class="genres">
+      {% for g in item.genres.split('|')[:3] if g and g != '(no genres listed)' %}
+        <span class="genre-tag">{{ g }}</span>
+      {% endfor %}
+    </div>
+    <div class="sim-bar-wrap">
+      <div class="sim-bar-track">
+        <div class="sim-bar-fill" style="width: {{ pct }}%;"></div>
+      </div>
+      <div class="meta-row">
+        <span>Độ tương đồng {{ "%.3f" | format(item.similarity) }}</span>
+        <span>{{ item.common_raters }} người chung</span>
+      </div>
+    </div>
+    <div class="meta-row">
+      <span class="rating-chip">★ {{ "%.2f" | format(item.average_rating) }}/5</span>
+      <span>{{ item.rating_count }} lượt</span>
+    </div>
+  </a>
+  {% endfor %}
+</div>
+{% else %}
+<div class="empty-state">Phim này chưa có đủ dữ liệu để tạo gợi ý đáng tin cậy.</div>
+{% endif %}
+{% endblock %}

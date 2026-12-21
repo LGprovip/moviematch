@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}MovieMatch{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', path='/style.css') }}">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="/">
+        <span class="brand-mark">M</span>
+        <span>MovieMatch</span>
+      </a>
+      <nav class="nav-links">
+        <a class="nav-link" href="/docs">API Docs</a>
+        {% if current_user %}
+          <a class="nav-link" href="/favorites">Yêu thích</a>
+          <span class="user-badge">{{ current_user.email }}</span>
+          <form class="inline-form" method="post" action="/logout">
+            <button class="btn-ghost" type="submit">Đăng xuất</button>
+          </form>
+        {% else %}
+          <a class="nav-link" href="/login">Đăng nhập</a>
+          <a class="btn-sm" href="/register">Đăng ký</a>
+        {% endif %}
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <span>MovieMatch · Item-Item Adjusted Cosine + Significance Weighting</span>
+      <span>MovieLens Latest Small · FastAPI &amp; PostgreSQL</span>
+    </div>
+  </footer>
+</body>
+</html>
