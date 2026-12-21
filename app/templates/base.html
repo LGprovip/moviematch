@@ -9,7 +9,7 @@
 <body>
   <header class="studio-header">
     <div class="header-top">
-      <a class="brand-group" href="/">
+      <a class="brand-group" href="{% if current_user %}/{% else %}/login{% endif %}">
         <span class="brand-logo">▶</span>
         <div>
           <div class="brand-title">MovieMatch</div>
@@ -19,25 +19,12 @@
       <div class="header-actions">
         {% if current_user %}
           <span class="user-chip">{{ current_user.email }}</span>
-        {% endif %}
-        <a class="ghost-btn" href="/random">🎲 Phim ngẫu nhiên</a>
-        <a class="ghost-btn" href="/docs">&lt;/&gt; API Docs</a>
-        {% if current_user %}
+          <a class="ghost-btn" href="/">Khám phá</a>
+          <a class="ghost-btn" href="/favorites">Tủ phim</a>
           <form method="post" action="/logout" style="margin:0">
             <button class="ghost-btn" type="submit">Đăng xuất</button>
           </form>
-        {% else %}
-          <a class="ghost-btn" href="/login">Đăng nhập</a>
-          <a class="amber-btn" href="/register">Đăng ký</a>
         {% endif %}
-      </div>
-    </div>
-    <div class="studio-tabs">
-      <div class="tabs-inner">
-        <a class="tab-link {% if active_tab == 'explore' %}active{% endif %}" href="/">🔍 Khám phá</a>
-        <a class="tab-link {% if active_tab == 'blend' %}active{% endif %}" href="/blend">🎛 Trộn gu AI</a>
-        <a class="tab-link {% if active_tab == 'stats' %}active{% endif %}" href="/stats">📊 Thống kê Dataset</a>
-        <a class="tab-link {% if active_tab == 'favorites' %}active{% endif %}" href="/favorites">🔖 Tủ phim</a>
       </div>
     </div>
   </header>

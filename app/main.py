@@ -112,7 +112,12 @@ def home(
 
 
 @app.get("/random", include_in_schema=False)
-def random_movie(db: Session = Depends(get_db)):
+def random_movie(
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user),
+):
+    if not current_user:
+        return RedirectResponse(url="/login", status_code=303)
     row = db.execute(RANDOM_POPULAR_MOVIE).mappings().first()
     if not row:
         return RedirectResponse(url="/", status_code=303)
@@ -125,6 +130,8 @@ def blend_page(
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user),
 ):
+    if not current_user:
+        return RedirectResponse(url="/login", status_code=303)
     featured = db.execute(FEATURED_MOVIES, {"limit": 30}).mappings().all()
     return templates.TemplateResponse(
         request=request,
@@ -143,6 +150,8 @@ def stats_page(
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user),
 ):
+    if not current_user:
+        return RedirectResponse(url="/login", status_code=303)
     stats = db.execute(DATASET_STATS).mappings().first()
     top_movies = db.execute(FEATURED_MOVIES, {"limit": 12}).mappings().all()
     return templates.TemplateResponse(
@@ -164,6 +173,8 @@ def recommendation_page(
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user),
 ):
+    if not current_user:
+        return RedirectResponse(url="/login", status_code=303)
     movie = db.execute(GET_MOVIE, {"movie_id": movie_id}).mappings().first()
     if movie is None:
         raise HTTPException(status_code=404, detail="Khong tim thay phim.")
