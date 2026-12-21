@@ -1,13 +1,23 @@
 {% extends "base.html" %}
 {% block title %}Khám phá - MovieMatch Studio{% endblock %}
 {% block content %}
+{% set catalog_total = total_catalog if total_catalog is defined else (stats.total_movies | default(9742)) %}
+{% set matched_total = total_matched if total_matched is defined else (movies | length) %}
+{% set current_page = page if page is defined else 1 %}
+{% set current_per_page = per_page if per_page is defined else 24 %}
+{% set pages_total = total_pages if total_pages is defined else 1 %}
+{% set has_filter = query or (genre and genre != 'ALL') or (decade and decade != 'ALL') %}
+
 <section class="cinema-hero">
   <h1>Tìm bộ phim hợp gu với bạn</h1>
   <p class="lead">
-    Khám phá kho {{ stats.total_movies | default(9742) }} bộ phim MovieLens bằng thuật toán <strong>Adjusted Cosine</strong> kết hợp <strong>Significance Weighting</strong> — chọn một phim để xem mạng gợi ý, hoặc trộn nhiều phim yêu thích cùng lúc.
+    Khám phá kho {{ catalog_total }} bộ phim MovieLens bằng thuật toán <strong>Adjusted Cosine</strong> kết hợp <strong>Significance Weighting</strong> — chọn một phim để xem mạng gợi ý, hoặc trộn nhiều phim yêu thích cùng lúc.
   </p>
   <div class="search-box-wrap">
     <form class="search-row" method="get" action="/" autocomplete="off">
+      {% if genre and genre != 'ALL' %}<input type="hidden" name="genre" value="{{ genre }}">{% endif %}
+      {% if decade and decade != 'ALL' %}<input type="hidden" name="decade" value="{{ decade }}">{% endif %}
+      {% if sort %}<input type="hidden" name="sort" value="{{ sort }}">{% endif %}
       <div class="search-field">
         <input data-live-input name="q" value="{{ query }}" placeholder="Nhập tên phim... Ví dụ: Toy Story, Inception, Matrix, Dark Knight">
         <button class="clear-btn" type="button" data-clear-input title="Xóa">×</button>
@@ -22,7 +32,7 @@
       <a class="quick-pill" href="/?q={{ kw | urlencode }}">{{ kw }}</a>
     {% endfor %}
   </div>
-
+  
 </section>
 
 <form class="filter-strip" method="get" action="/">
@@ -38,21 +48,35 @@
     <option value="2000" {% if decade == '2000' %}selected{% endif %}>2000s</option>
     <option value="1990" {% if decade == '1990' %}selected{% endif %}>1990s</option>
     <option value="1980" {% if decade == '1980' %}selected{% endif %}>1980s</option>
+    <option value="classic" {% if decade == 'classic' %}selected{% endif %}>Kinh điển (&lt; 1980)</option>
   </select>
   <select class="select-control" name="sort" onchange="this.form.submit()">
     <option value="popular" {% if sort == 'popular' %}selected{% endif %}>Phổ biến nhất</option>
     <option value="rating" {% if sort == 'rating' %}selected{% endif %}>Điểm cao nhất</option>
-    <option value="title" {% if sort == 'title' %}selected{% endif %}>Tên A-Z</option>
+    <option value="newest" {% if sort == 'newest' %}selected{% endif %}>Mới nhất trước</option>
   </select>
 </form>
 
 <div class="section-bar">
-  <h2>{{ 'Kết quả cho "' ~ query ~ '"' if query else 'Phim nổi bật được đánh giá nhiều nhất' }}</h2>
-  <span class="count-badge">{{ movies | length }} phim</span>
+  <div>
+    <h2>
+      {% if query %}
+        Kết quả cho "{{ query }}"
+      {% elif has_filter %}
+        Kết quả khám phá
+      {% else %}
+        Phim phổ biến nhất
+      {% endif %}
+    </h2>
+    <p class="section-sub" id="result-counter" style="margin:4px 0 0;color:var(--muted)">
+      Hiển thị {{ movies | length }} / {{ matched_total }} bộ phim phù hợp
+    </p>
+  </div>
+  <span class="badge-count">{{ catalog_total }} phim</span>
 </div>
 
 {% if movies %}
-<div class="poster-grid">
+<div class="poster-grid" id="poster-grid">
   {% for m in movies %}
   <a class="poster-card" href="/recommendations/{{ m.movie_id }}">
     <div class="poster-art">
@@ -68,6 +92,115 @@
   </a>
   {% endfor %}
 </div>
+
+<div class="load-more-wrap" style="display:flex;flex-direction:column;align-items:center;gap:12px;margin-top:24px">
+  {% if (movies | length) < matched_total %}
+    <button
+      type="button"
+      class="ghost-btn"
+      id="load-more-btn"
+      data-offset="{{ movies | length }}"
+      data-total="{{ matched_total }}"
+      data-q="{{ query }}"
+      data-genre="{{ genre }}"
+      data-decade="{{ decade }}"
+      data-sort="{{ sort }}"
+      data-limit="{{ current_per_page }}"
+    >
+      Tải thêm phim
+    </button>
+  {% endif %}
+
+  {% if pages_total > 1 %}
+  <div class="pagination-bar" style="display:flex;align-items:center;justify-content:center;gap:12px">
+    {% if current_page > 1 %}
+      <a class="ghost-btn" href="/?q={{ query | urlencode }}&genre={{ genre | urlencode }}&decade={{ decade | urlencode }}&sort={{ sort | urlencode }}&page={{ current_page - 1 }}&per_page={{ current_per_page }}">← Trang trước</a>
+    {% endif %}
+    <span class="badge-count">Trang {{ current_page }} / {{ pages_total }}</span>
+    {% if current_page < pages_total %}
+      <a class="ghost-btn" href="/?q={{ query | urlencode }}&genre={{ genre | urlencode }}&decade={{ decade | urlencode }}&sort={{ sort | urlencode }}&page={{ current_page + 1 }}&per_page={{ current_per_page }}">Trang sau →</a>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+
+<script>
+(() => {
+  const btn = document.getElementById("load-more-btn");
+  const grid = document.getElementById("poster-grid");
+  const counter = document.getElementById("result-counter");
+  if (!btn || !grid) return;
+
+  const escapeHtml = (str) =>
+    String(str ?? "")
+      .replaceAll("&", "&amp;")
+      .replaceAll("<", "&lt;")
+      .replaceAll(">", "&gt;")
+      .replaceAll('"', "&quot;");
+
+  btn.addEventListener("click", async () => {
+    const offset = Number(btn.dataset.offset || "0");
+    const limit = Number(btn.dataset.limit || "24");
+    const params = new URLSearchParams({
+      q: btn.dataset.q || "",
+      genre: btn.dataset.genre || "ALL",
+      decade: btn.dataset.decade || "ALL",
+      sort: btn.dataset.sort || "popular",
+      offset: String(offset),
+      limit: String(limit),
+    });
+
+    btn.disabled = true;
+    btn.textContent = "Đang tải...";
+
+    try {
+      const res = await fetch(`/api/movies/explore?${params.toString()}`);
+      if (!res.ok) throw new Error("Fetch failed");
+      const data = await res.json();
+      const items = data.movies || [];
+
+      const html = items.map((m) => {
+        const rating = Number(m.average_rating || 0).toFixed(2);
+        const genres = escapeHtml((m.genres || "").replaceAll("|", " · "));
+        return `
+          <a class="poster-card" href="/recommendations/${encodeURIComponent(m.movie_id)}">
+            <div class="poster-art">
+              <div class="poster-top">
+                <span class="tag-dark">${escapeHtml(m.rating_count ?? 0)} lượt</span>
+                <span class="tag-rating">★ ${rating}</span>
+              </div>
+            </div>
+            <div class="poster-body">
+              <h3>${escapeHtml(m.title)}</h3>
+              <div class="poster-genres">${genres}</div>
+            </div>
+          </a>
+        `;
+      }).join("");
+
+      grid.insertAdjacentHTML("beforeend", html);
+      const nextOffset = offset + items.length;
+      const total = Number(data.total_matched ?? btn.dataset.total ?? nextOffset);
+      btn.dataset.offset = String(nextOffset);
+      btn.dataset.total = String(total);
+
+      if (counter) {
+        counter.textContent = `Hiển thị ${nextOffset} / ${total} bộ phim phù hợp`;
+      }
+
+      if (!data.has_more || nextOffset >= total) {
+        btn.remove();
+      } else {
+        btn.disabled = false;
+        btn.textContent = "Tải thêm phim";
+      }
+    } catch {
+      btn.disabled = false;
+      btn.textContent = "Thử tải lại";
+    }
+  });
+})();
+</script>
 {% else %}
 <div class="panel-box" style="text-align:center;color:var(--muted)">Không tìm thấy phim phù hợp.</div>
 {% endif %}

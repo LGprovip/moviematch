@@ -1,4 +1,5 @@
 from pathlib import Path
+import re
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
@@ -45,13 +46,120 @@ templates = Jinja2Templates(directory=BASE_DIR / "templates")
 
 app.include_router(auth_router)
 
+_YEAR_RE = re.compile(r"\((\d{4})\)\s*$")
+_VALID_SORTS = {"popular", "rating", "newest"}
+
+
+def _extract_year(title: str | None) -> int | None:
+    if not title:
+        return None
+    m = _YEAR_RE.search(title.strip())
+    if m:
+        return int(m.group(1))
+    if "(" in title and ")" in title:
+        yr_str = title[title.rfind("(") + 1 : title.rfind(")")]
+        yr_digits = "".join(ch for ch in yr_str if ch.isdigit())[:4]
+        if len(yr_digits) == 4:
+            return int(yr_digits)
+    return None
+
+
+def _filter_and_sort_movies(
+    db: Session,
+    *,
+    q: str = "",
+    genre: str = "ALL",
+    decade: str = "ALL",
+    sort: str = "popular",
+) -> tuple[list[dict], int]:
+    clean_query = q.strip()
+    clean_genre = (genre or "ALL").strip()
+    clean_decade = (decade or "ALL").strip()
+    clean_sort = sort if sort in _VALID_SORTS else "popular"
+
+    # Kéo đủ catalog để lọc chính xác trước khi phân trang (nếu queries.py chặn LIMIT nhỏ thì mở rộng ở SQL)
+    fetch_limit = 50000
+    if clean_query:
+        raw_movies = (
+            db.execute(
+                SEARCH_MOVIES,
+                {"pattern": f"%{clean_query}%", "limit": fetch_limit},
+            )
+            .mappings()
+            .all()
+        )
+    else:
+        raw_movies = (
+            db.execute(
+                FEATURED_MOVIES,
+                {"limit": fetch_limit},
+            )
+            .mappings()
+            .all()
+        )
+
+    movies = [dict(m) for m in raw_movies]
+
+    if clean_genre and clean_genre.upper() != "ALL":
+        genre_l = clean_genre.lower()
+        movies = [m for m in movies if genre_l in (m.get("genres") or "").lower()]
+
+    if clean_decade and clean_decade.upper() != "ALL":
+        decade_norm = clean_decade.lower().rstrip("s").strip()
+        if decade_norm == "classic":
+            filtered = []
+            for m in movies:
+                yr = _extract_year(m.get("title"))
+                if yr is not None and yr < 1980:
+                    filtered.append(m)
+            movies = filtered
+        else:
+            try:
+                d_start = int(decade_norm)
+                filtered = []
+                for m in movies:
+                    yr = _extract_year(m.get("title"))
+                    if yr is not None and d_start <= yr < d_start + 10:
+                        filtered.append(m)
+                movies = filtered
+            except ValueError:
+                pass
+
+    if clean_sort == "rating":
+        movies.sort(
+            key=lambda m: (
+                float(m.get("average_rating") or 0.0),
+                int(m.get("rating_count") or 0),
+            ),
+            reverse=True,
+        )
+    elif clean_sort == "newest":
+        movies.sort(
+            key=lambda m: (
+                _extract_year(m.get("title")) or -1,
+                int(m.get("rating_count") or 0),
+                float(m.get("average_rating") or 0.0),
+            ),
+            reverse=True,
+        )
+    else:
+        movies.sort(
+            key=lambda m: (
+                int(m.get("rating_count") or 0),
+                float(m.get("average_rating") or 0.0),
+            ),
+            reverse=True,
+        )
+
+    return movies, len(movies)
+
 
 @app.get("/", response_class=HTMLResponse, include_in_schema=False)
 def home(
     request: Request,
     q: str = Query(default="", max_length=100),
-    genre: str = Query(default="", max_length=40),
-    decade: str = Query(default="", max_length=16),
+    genre: str = Query(default="ALL", max_length=40),
+    decade: str = Query(default="ALL", max_length=16),
     sort: str = Query(default="popular", max_length=20),
     page: int = Query(default=1, ge=1),
     per_page: int = Query(default=24, ge=12, le=120),
@@ -62,75 +170,47 @@ def home(
         return RedirectResponse(url="/login", status_code=303)
 
     clean_query = q.strip()
-    has_filter = bool(clean_query) or (genre and genre != "ALL") or (decade and decade != "ALL")
-    fetch_limit = 10000 if has_filter else 200
+    clean_genre = genre.strip() or "ALL"
+    clean_decade = decade.strip() or "ALL"
+    clean_sort = sort if sort in _VALID_SORTS else "popular"
 
-    if clean_query:
-        raw_movies = db.execute(
-            SEARCH_MOVIES,
-            {"pattern": f"%{clean_query}%", "limit": fetch_limit},
-        ).mappings().all()
-    else:
-        raw_movies = db.execute(
-            FEATURED_MOVIES,
-            {"limit": fetch_limit},
-        ).mappings().all()
+    movies, total_matched = _filter_and_sort_movies(
+        db,
+        q=clean_query,
+        genre=clean_genre,
+        decade=clean_decade,
+        sort=clean_sort,
+    )
 
-    movies = [dict(m) for m in raw_movies]
-
-    if genre and genre != "ALL":
-        genre_l = genre.lower()
-        movies = [m for m in movies if genre_l in (m["genres"] or "").lower()]
-
-    if decade and decade != "ALL":
-        decade_clean = decade.rstrip("s").strip()
-        try:
-            d_start = int(decade_clean)
-            filtered = []
-            for m in movies:
-                title = m["title"] or ""
-                if "(" in title and ")" in title:
-                    yr_str = title[title.rfind("(") + 1 : title.rfind(")")]
-                    yr_digits = "".join(ch for ch in yr_str if ch.isdigit())[:4]
-                    if len(yr_digits) == 4 and d_start <= int(yr_digits) < d_start + 10:
-                        filtered.append(m)
-            movies = filtered
-        except ValueError:
-            pass
-
-    if sort == "rating":
-        movies.sort(key=lambda m: (m["average_rating"], m["rating_count"]), reverse=True)
-    elif sort == "title":
-        movies.sort(key=lambda m: m["title"])
-    else:
-        movies.sort(key=lambda m: (m["rating_count"], m["average_rating"]), reverse=True)
-
-    total_matched = len(movies)
     total_pages = max(1, (total_matched + per_page - 1) // per_page)
     page = min(page, total_pages)
     start_idx = (page - 1) * per_page
     paged_movies = movies[start_idx : start_idx + per_page]
 
-    stats = db.execute(DATASET_STATS).mappings().first()
+    stats_row = db.execute(DATASET_STATS).mappings().first()
+    stats = dict(stats_row) if stats_row else {}
+    total_catalog = int(stats.get("total_movies") or 9742)
 
     return templates.TemplateResponse(
         request=request,
         name="index.html",
         context={
             "query": clean_query,
-            "genre": genre or "ALL",
-            "decade": decade or "ALL",
-            "sort": sort,
+            "genre": clean_genre,
+            "decade": clean_decade,
+            "sort": clean_sort,
             "movies": paged_movies,
             "total_matched": total_matched,
+            "total_catalog": total_catalog,
             "page": page,
             "per_page": per_page,
             "total_pages": total_pages,
-            "stats": dict(stats) if stats else {},
+            "stats": stats,
             "current_user": current_user,
             "active_tab": "explore",
         },
     )
+
 
 @app.get("/random", include_in_schema=False)
 def random_movie(
@@ -281,6 +361,33 @@ def favorites_page(
             "active_tab": "favorites",
         },
     )
+
+
+@app.get("/api/movies/explore", tags=["Movies"])
+def explore_movies_api(
+    q: str = Query(default="", max_length=100),
+    genre: str = Query(default="ALL", max_length=40),
+    decade: str = Query(default="ALL", max_length=16),
+    sort: str = Query(default="popular", max_length=20),
+    offset: int = Query(default=0, ge=0),
+    limit: int = Query(default=24, ge=1, le=120),
+    db: Session = Depends(get_db),
+):
+    movies, total_matched = _filter_and_sort_movies(
+        db,
+        q=q,
+        genre=genre,
+        decade=decade,
+        sort=sort,
+    )
+    batch = movies[offset : offset + limit]
+    return {
+        "total_matched": total_matched,
+        "offset": offset,
+        "limit": limit,
+        "has_more": offset + len(batch) < total_matched,
+        "movies": batch,
+    }
 
 
 @app.get("/api/movies", tags=["Movies"])
