@@ -1,122 +1,101 @@
 {% extends "base.html" %}
-{% block title %}Gợi ý cho {{ movie.title }} - MovieMatch{% endblock %}
+{% block title %}Gợi ý cho {{ movie.title }} - MovieMatch Studio{% endblock %}
 {% block content %}
-<a class="back-link" href="/">&larr; Quay lại tìm phim</a>
+<div style="margin-bottom:14px;color:var(--muted);font-size:0.86rem">
+  <a href="/">← Quay lại Khám phá</a> / Chi tiết &amp; Mạng gợi ý
+</div>
 
-<section class="selected">
-  <p class="eyebrow">Phim đã chọn</p>
-  <h1>{{ movie.title }}</h1>
-  <div class="genres">
-    {% for g in movie.genres.split('|') if g and g != '(no genres listed)' %}
-      <span class="genre-tag">{{ g }}</span>
-    {% endfor %}
+<section class="detail-hero">
+  <div class="detail-poster">
+    <span class="tag-rank">#{{ movie.movie_id }}</span>
   </div>
-
-  <div class="selected-actions">
-    <span class="rating-chip">★ {{ "%.2f" | format(movie.average_rating) }}/5</span>
-    <span class="section-meta">{{ movie.rating_count }} lượt đánh giá</span>
-
-    {% if current_user %}
-      <form class="inline-form" method="post" action="/favorites/{{ movie.movie_id }}/toggle">
-        <button class="btn-sm {% if is_favorite %}btn-saved{% endif %}" type="submit">
-          {% if is_favorite %}✓ Đã lưu yêu thích{% else %}+ Lưu vào yêu thích{% endif %}
-        </button>
-      </form>
-    {% else %}
-      <a class="btn-ghost" href="/login">Đăng nhập để lưu phim</a>
-    {% endif %}
-    <button class="btn-ghost" type="button" data-copy-url>Sao chép link</button>
-  </div>
-</section>
-
-{% if recommendations %}
-<section class="panel-chart">
-  <div class="section-head" style="margin-top:0">
-    <h2>Phân bố độ tương đồng (Top 10)</h2>
-    <span class="section-meta" data-visible-count>{{ recommendations | length }} / {{ recommendations | length }} gợi ý</span>
-  </div>
-  <div class="chart-box">
-    <canvas id="simChart"></canvas>
-  </div>
-</section>
-
-<section class="toolbar">
-  <div class="toolbar-group">
-    <button class="filter-chip active" type="button" data-genre-filter="ALL">Tất cả</button>
-    {% for g in ['Action', 'Adventure', 'Animation', 'Comedy', 'Crime', 'Drama', 'Fantasy', 'Sci-Fi', 'Thriller'] %}
-      <button class="filter-chip" type="button" data-genre-filter="{{ g }}">{{ g }}</button>
-    {% endfor %}
-  </div>
-  <div class="toolbar-controls">
-    <label class="range-label">
-      Tương đồng ≥ <strong data-min-sim-value>0.00</strong>
-      <input type="range" min="0" max="0.8" step="0.02" value="0" data-min-sim>
-    </label>
-    <select class="select-input" data-sort-select>
-      <option value="rank">Sắp xếp: Thứ hạng</option>
-      <option value="similarity">Độ tương đồng cao nhất</option>
-      <option value="rating">Điểm TB cao nhất</option>
-      <option value="count">Nhiều lượt đánh giá nhất</option>
-    </select>
-    <div class="view-switch">
-      <button class="filter-chip active" type="button" data-view-toggle="grid">Lưới</button>
-      <button class="filter-chip" type="button" data-view-toggle="list">Bảng</button>
-    </div>
-  </div>
-</section>
-
-<div class="grid" data-rec-list data-source-title="{{ movie.title }}" data-source-genres="{{ movie.genres }}">
-  {% for item in recommendations %}
-  {% set pct = ((item.similarity if item.similarity > 0 else 0) * 100) | round(0) | int %}
-  {% set pct = 100 if pct > 100 else pct %}
-  <a
-    class="card"
-    href="/recommendations/{{ item.movie_id }}"
-    data-movie-card
-    data-rank="{{ item.rank }}"
-    data-title="{{ item.title }}"
-    data-genres="{{ item.genres }}"
-    data-similarity="{{ item.similarity }}"
-    data-common="{{ item.common_raters }}"
-    data-rating="{{ item.average_rating }}"
-    data-count="{{ item.rating_count }}"
-  >
-    <div class="card-top">
-      <h3>{{ item.title }}</h3>
-      <span class="rank-pill">#{{ item.rank }}</span>
-    </div>
-    <div class="genres">
-      {% for g in item.genres.split('|')[:3] if g and g != '(no genres listed)' %}
-        <span class="genre-tag">{{ g }}</span>
+  <div>
+    <div class="quick-row" style="margin-top:0">
+      {% for g in movie.genres.split('|') if g and g != '(no genres listed)' %}
+        <span class="genre-pill active" style="padding:4px 10px;font-size:0.76rem">{{ g }}</span>
       {% endfor %}
     </div>
-    <div class="sim-bar-wrap">
-      <div class="sim-bar-track">
-        <div class="sim-bar-fill" style="width: {{ pct }}%;"></div>
-      </div>
-      <div class="meta-row">
-        <span>Tương đồng {{ "%.3f" | format(item.similarity) }}</span>
-        <span>{{ item.common_raters }} người chung</span>
-      </div>
+    <h1 style="margin:10px 0 8px;font-size:clamp(1.7rem,3.4vw,2.5rem)">{{ movie.title }}</h1>
+    <p class="lead">Gợi ý dựa trên người dùng có cùng lịch sử đánh giá đã chuẩn hóa trung bình (Adjusted Cosine + Significance Weighting).</p>
+
+    <div class="kpi-grid">
+      <div class="kpi-card"><span>Điểm trung bình</span><strong>★ {{ "%.2f" | format(movie.average_rating) }} / 5.0</strong></div>
+      <div class="kpi-card"><span>Lượt đánh giá</span><strong>{{ movie.rating_count }}</strong></div>
+      <div class="kpi-card"><span>Phim tương tự</span><strong>{{ recommendations | length }}</strong></div>
+      <div class="kpi-card"><span>Movie ID</span><strong>#{{ movie.movie_id }}</strong></div>
     </div>
-    <div class="meta-row">
-      <span class="rating-chip">★ {{ "%.2f" | format(item.average_rating) }}/5</span>
-      <button class="compare-btn" type="button" data-compare-btn>So sánh</button>
+
+    <div class="action-row">
+      {% if current_user %}
+        <form method="post" action="/favorites/{{ movie.movie_id }}/toggle" style="margin:0">
+          <button class="amber-btn" type="submit">
+            {% if is_favorite %}✓ Đã lưu vào Tủ phim{% else %}★ Lưu vào Tủ phim{% endif %}
+          </button>
+        </form>
+      {% else %}
+        <a class="amber-btn" href="/login">Đăng nhập để lưu Tủ phim</a>
+      {% endif %}
+      <a class="ghost-btn" href="/blend">🎛 Mở Trộn gu AI</a>
+      <button class="ghost-btn" type="button" data-copy-link>Sao chép link</button>
     </div>
-  </a>
-  {% endfor %}
+  </div>
+</section>
+
+<div class="sub-tabs">
+  <button class="genre-pill active" type="button" data-rec-tab="cards">Danh sách thẻ ({{ recommendations | length }})</button>
+  <button class="genre-pill" type="button" data-rec-tab="graph">Bản đồ Mạng Tương Đồng</button>
 </div>
 
-<div class="modal-backdrop" data-compare-modal>
-  <div class="modal-card">
-    <div class="section-head" style="margin-top:0">
-      <h2>So sánh nhanh</h2>
-      <button class="btn-ghost" type="button" data-close-modal>Đóng</button>
+<div data-view-cards>
+  {% if recommendations %}
+  <div class="poster-grid" data-rec-list data-source-title="{{ movie.title }}" data-source-genres="{{ movie.genres }}">
+    {% for r in recommendations %}
+    {% set pct = ((r.similarity if r.similarity > 0 else 0) * 100) | round(0) | int %}
+    {% set pct = 100 if pct > 100 else pct %}
+    <a
+      class="poster-card"
+      href="/recommendations/{{ r.movie_id }}"
+      data-movie-card
+      data-rank="{{ r.rank }}"
+      data-title="{{ r.title }}"
+      data-genres="{{ r.genres }}"
+      data-similarity="{{ r.similarity }}"
+      data-common="{{ r.common_raters }}"
+    >
+      <div class="poster-art">
+        <div class="poster-top">
+          <span class="tag-rank">#{{ r.rank }}</span>
+          <span class="tag-rating">★ {{ "%.2f" | format(r.average_rating) }}</span>
+        </div>
+      </div>
+      <div class="poster-body">
+        <h3>{{ r.title }}</h3>
+        <div class="poster-genres">{{ r.genres | replace('|', ' · ') }}</div>
+        <div class="sim-track"><div class="sim-fill" style="width:{{ pct }}%"></div></div>
+        <div class="poster-foot">
+          <span>Sim {{ "%.3f" | format(r.similarity) }}</span>
+          <button class="quick-pill" type="button" data-dna-btn style="padding:2px 7px;cursor:pointer">DNA</button>
+        </div>
+      </div>
+    </a>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="panel-box" style="text-align:center;color:var(--muted)">Phim này chưa đủ dữ liệu chung để tạo gợi ý.</div>
+  {% endif %}
+</div>
+
+<div class="panel-box" data-view-graph style="display:none">
+  <canvas id="networkCanvas"></canvas>
+</div>
+
+<div class="modal-backdrop" data-dna-modal>
+  <div class="modal-panel">
+    <div class="section-bar">
+      <h2>So sánh DNA phim</h2>
+      <button class="ghost-btn" type="button" data-close-dna>Đóng</button>
     </div>
-    <div data-compare-body></div>
+    <div data-dna-body></div>
   </div>
 </div>
-{% else %}
-<div class="empty-state">Phim này chưa có đủ dữ liệu để tạo gợi ý đáng tin cậy.</div>
-{% endif %}
 {% endblock %}

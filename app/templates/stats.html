@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Thống kê Dataset - MovieMatch Studio{% endblock %}
+{% block content %}
+<section class="cinema-hero" style="padding:28px">
+  <h1>Thống kê Dataset &amp; Mô hình</h1>
+  <div class="kpi-grid" style="margin-bottom:0">
+    <div class="kpi-card"><span>Tổng số phim</span><strong>{{ stats.total_movies | default(0) }}</strong></div>
+    <div class="kpi-card"><span>Cặp gợi ý</span><strong>{{ stats.total_similarities | default(0) }}</strong></div>
+    <div class="kpi-card"><span>Lượt đánh giá</span><strong>{{ stats.total_ratings | default(0) }}</strong></div>
+    <div class="kpi-card"><span>Tài khoản đã đăng ký</span><strong>{{ stats.total_users | default(0) }}</strong></div>
+  </div>
+</section>
+<div class="section-bar"><h2>Top phim nhiều lượt đánh giá</h2></div>
+<div class="poster-grid">
+  {% for m in top_movies %}
+  <a class="poster-card" href="/recommendations/{{ m.movie_id }}">
+    <div class="poster-body">
+      <div class="poster-top"><span class="tag-dark">{{ m.rating_count }} lượt</span><span class="tag-rating">★ {{ "%.2f" | format(m.average_rating) }}</span></div>
+      <h3>{{ m.title }}</h3>
+      <div class="poster-genres">{{ m.genres | replace('|', ' · ') }}</div>
+    </div>
+  </a>
+  {% endfor %}
+</div>
+{% endblock %}

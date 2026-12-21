@@ -1,158 +1,167 @@
 (() => {
-  // 1. Live Search Suggestions on Home Page
-  const searchInput = document.querySelector("[data-live-search]");
-  const suggestBox = document.querySelector("[data-suggest-box]");
+  // Live dropdown autocomplete
+  const input = document.querySelector("[data-live-input]");
+  const clearBtn = document.querySelector("[data-clear-input]");
+  const dropdown = document.querySelector("[data-suggest-dropdown]");
 
-  if (searchInput && suggestBox) {
+  if (clearBtn && input) {
+    clearBtn.addEventListener("click", () => {
+      input.value = "";
+      input.focus();
+      if (dropdown) dropdown.classList.remove("open");
+    });
+  }
+
+  if (input && dropdown) {
     let timer = null;
-    searchInput.addEventListener("input", () => {
-      const q = searchInput.value.trim();
+    input.addEventListener("input", () => {
+      const q = input.value.trim();
       clearTimeout(timer);
       if (q.length < 2) {
-        suggestBox.innerHTML = "";
-        suggestBox.classList.remove("open");
+        dropdown.classList.remove("open");
+        dropdown.innerHTML = "";
         return;
       }
       timer = setTimeout(async () => {
         try {
-          const res = await fetch(`/api/movies?q=${encodeURIComponent(q)}&limit=6`);
+          const res = await fetch(`/api/movies?q=${encodeURIComponent(q)}&limit=8`);
           if (!res.ok) return;
           const items = await res.json();
           if (!items.length) {
-            suggestBox.innerHTML = `<div class="suggest-empty">Không tìm thấy phim phù hợp</div>`;
-            suggestBox.classList.add("open");
+            dropdown.innerHTML = `<div class="suggest-row"><small>Không tìm thấy phim phù hợp</small></div>`;
+            dropdown.classList.add("open");
             return;
           }
-          suggestBox.innerHTML = items
-            .map(
-              (m) => `
-              <a class="suggest-item" href="/recommendations/${m.movie_id}">
-                <span class="suggest-title">${m.title}</span>
-                <span class="suggest-meta">★ ${Number(m.average_rating).toFixed(2)} · ${m.rating_count} lượt</span>
-              </a>`
-            )
-            .join("");
-          suggestBox.classList.add("open");
+          dropdown.innerHTML = items.map((m) => `
+            <a class="suggest-row" href="/recommendations/${m.movie_id}">
+              <div>
+                <strong>${m.title}</strong>
+                <small>${(m.genres || "").replaceAll("|", " · ")}</small>
+              </div>
+              <span class="suggest-rating">★ ${Number(m.average_rating).toFixed(2)}</span>
+            </a>
+          `).join("");
+          dropdown.classList.add("open");
         } catch (_) {}
       }, 180);
     });
 
     document.addEventListener("click", (e) => {
-      if (!suggestBox.contains(e.target) && e.target !== searchInput) {
-        suggestBox.classList.remove("open");
+      if (!dropdown.contains(e.target) && e.target !== input) {
+        dropdown.classList.remove("open");
       }
     });
   }
 
-  // 2. Quick Copy Link
-  document.querySelectorAll("[data-copy-url]").forEach((btn) => {
+  // Copy link
+  document.querySelectorAll("[data-copy-link]").forEach((btn) => {
     btn.addEventListener("click", async () => {
       try {
         await navigator.clipboard.writeText(window.location.href);
-        const orig = btn.textContent;
+        const old = btn.textContent;
         btn.textContent = "✓ Đã sao chép link";
-        setTimeout(() => (btn.textContent = orig), 1600);
+        setTimeout(() => (btn.textContent = old), 1600);
       } catch (_) {}
     });
   });
 
-  // 3. Filter, Sort, View Toggle & Chart on Recommendations Page
-  const recContainer = document.querySelector("[data-rec-list]");
-  if (!recContainer) return;
-
-  const cards = Array.from(recContainer.querySelectorAll("[data-movie-card]"));
-  const genreButtons = document.querySelectorAll("[data-genre-filter]");
-  const sortSelect = document.querySelector("[data-sort-select]");
-  const minSimInput = document.querySelector("[data-min-sim]");
-  const minSimValue = document.querySelector("[data-min-sim-value]");
-  const viewButtons = document.querySelectorAll("[data-view-toggle]");
-  const visibleCount = document.querySelector("[data-visible-count]");
-
-  let activeGenre = "ALL";
-
-  const applyFilters = () => {
-    const minSim = minSimInput ? parseFloat(minSimInput.value) : 0;
-    if (minSimValue) minSimValue.textContent = minSim.toFixed(2);
-
-    let shown = 0;
-    cards.forEach((card) => {
-      const genres = (card.dataset.genres || "").split("|");
-      const sim = parseFloat(card.dataset.similarity || "0");
-      const matchGenre = activeGenre === "ALL" || genres.includes(activeGenre);
-      const matchSim = sim >= minSim;
-      const show = matchGenre && matchSim;
-      card.style.display = show ? "" : "none";
-      if (show) shown += 1;
-    });
-
-    if (visibleCount) visibleCount.textContent = `${shown} / ${cards.length} gợi ý`;
-  };
-
-  const applySort = () => {
-    const mode = sortSelect ? sortSelect.value : "rank";
-    const sorted = [...cards].sort((a, b) => {
-      if (mode === "similarity") return parseFloat(b.dataset.similarity) - parseFloat(a.dataset.similarity);
-      if (mode === "rating") return parseFloat(b.dataset.rating) - parseFloat(a.dataset.rating);
-      if (mode === "count") return parseInt(b.dataset.count, 10) - parseInt(a.dataset.count, 10);
-      return parseInt(a.dataset.rank, 10) - parseInt(b.dataset.rank, 10);
-    });
-    sorted.forEach((el) => recContainer.appendChild(el));
-  };
-
-  genreButtons.forEach((btn) => {
+  // View tabs on recommendations page (Cards vs Network Map)
+  const cardsView = document.querySelector("[data-view-cards]");
+  const graphView = document.querySelector("[data-view-graph]");
+  const tabButtons = document.querySelectorAll("[data-rec-tab]");
+  tabButtons.forEach((btn) => {
     btn.addEventListener("click", () => {
-      genreButtons.forEach((b) => b.classList.remove("active"));
+      tabButtons.forEach((b) => b.classList.remove("active"));
       btn.classList.add("active");
-      activeGenre = btn.dataset.genreFilter;
-      applyFilters();
+      const mode = btn.dataset.recTab;
+      if (cardsView) cardsView.style.display = mode === "cards" ? "" : "none";
+      if (graphView) graphView.style.display = mode === "graph" ? "" : "none";
+      if (mode === "graph") drawSimilarityGraph();
     });
   });
 
-  if (sortSelect) sortSelect.addEventListener("change", applySort);
-  if (minSimInput) minSimInput.addEventListener("input", applyFilters);
+  function drawSimilarityGraph() {
+    const canvas = document.getElementById("networkCanvas");
+    const listEl = document.querySelector("[data-rec-list]");
+    if (!canvas || !listEl) return;
+    const ctx = canvas.getContext("2d");
+    const cards = Array.from(listEl.querySelectorAll("[data-movie-card]")).slice(0, 12);
+    const w = canvas.width = canvas.parentElement.clientWidth - 20;
+    const h = canvas.height = 420;
+    ctx.clearRect(0, 0, w, h);
 
-  viewButtons.forEach((btn) => {
-    btn.addEventListener("click", () => {
-      viewButtons.forEach((b) => b.classList.remove("active"));
-      btn.classList.add("active");
-      const view = btn.dataset.viewToggle;
-      recContainer.classList.toggle("list-view", view === "list");
+    const cx = w / 2;
+    const cy = h / 2;
+    const radius = Math.min(w, h) * 0.36;
+
+    cards.forEach((card, idx) => {
+      const angle = (idx / cards.length) * Math.PI * 2 - Math.PI / 2;
+      const x = cx + Math.cos(angle) * radius;
+      const y = cy + Math.sin(angle) * radius;
+      const sim = Math.max(0.1, Number(card.dataset.similarity || 0.2));
+
+      ctx.strokeStyle = `rgba(245, 158, 11, ${Math.min(0.9, sim + 0.2)})`;
+      ctx.lineWidth = 1.5 + sim * 3;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(x, y);
+      ctx.stroke();
+
+      ctx.fillStyle = "#171b26";
+      ctx.beginPath();
+      ctx.arc(x, y, 18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#f59e0b";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.fillStyle = "#fbbf24";
+      ctx.font = "bold 11px Inter, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(`#${card.dataset.rank}`, x, y);
+
+      ctx.fillStyle = "#e5e7eb";
+      ctx.font = "11px Inter, sans-serif";
+      const label = (card.dataset.title || "").slice(0, 22);
+      ctx.fillText(label, x, y + 30);
     });
-  });
 
-  // 4. Compare Modal
-  const modal = document.querySelector("[data-compare-modal]");
-  const modalBody = document.querySelector("[data-compare-body]");
-  const sourceTitle = recContainer.dataset.sourceTitle || "";
-  const sourceGenres = (recContainer.dataset.sourceGenres || "").split("|").filter(Boolean);
+    ctx.fillStyle = "#f59e0b";
+    ctx.beginPath();
+    ctx.arc(cx, cy, 32, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#0b0d12";
+    ctx.font = "bold 12px Inter, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("GỐC", cx, cy);
+  }
 
-  document.querySelectorAll("[data-compare-btn]").forEach((btn) => {
+  // DNA Compare Modal
+  const modal = document.querySelector("[data-dna-modal]");
+  const modalBody = document.querySelector("[data-dna-body]");
+  const listEl = document.querySelector("[data-rec-list]");
+  const srcTitle = listEl ? listEl.dataset.sourceTitle : "";
+  const srcGenres = listEl ? (listEl.dataset.sourceGenres || "").split("|").filter(Boolean) : [];
+
+  document.querySelectorAll("[data-dna-btn]").forEach((btn) => {
     btn.addEventListener("click", (e) => {
       e.preventDefault();
       e.stopPropagation();
       const card = btn.closest("[data-movie-card]");
       if (!card || !modal || !modalBody) return;
-
       const tGenres = (card.dataset.genres || "").split("|").filter(Boolean);
-      const commonGenres = tGenres.filter((g) => sourceGenres.includes(g));
+      const overlap = tGenres.filter((g) => srcGenres.includes(g));
       modalBody.innerHTML = `
-        <div class="compare-grid">
-          <div class="compare-col">
-            <p class="eyebrow">Phim gốc</p>
-            <h3>${sourceTitle}</h3>
-            <p class="section-meta">${sourceGenres.join(", ") || "Không rõ thể loại"}</p>
-          </div>
-          <div class="compare-col">
-            <p class="eyebrow">Phim gợi ý #${card.dataset.rank}</p>
-            <h3>${card.dataset.title}</h3>
-            <p class="section-meta">${tGenres.join(", ") || "Không rõ thể loại"}</p>
-          </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px">
+          <div class="kpi-card"><span>Phim gốc</span><strong style="color:#fff;font-size:1rem">${srcTitle}</strong></div>
+          <div class="kpi-card"><span>Phim gợi ý #${card.dataset.rank}</span><strong style="color:#fff;font-size:1rem">${card.dataset.title}</strong></div>
         </div>
-        <div class="compare-stats">
-          <div class="mini-stat"><span>Độ tương đồng</span><strong>${Number(card.dataset.similarity).toFixed(3)}</strong></div>
-          <div class="mini-stat"><span>Người chung</span><strong>${card.dataset.common}</strong></div>
-          <div class="mini-stat"><span>Điểm TB</span><strong>★ ${Number(card.dataset.rating).toFixed(2)}/5</strong></div>
-          <div class="mini-stat"><span>Thể loại trùng</span><strong>${commonGenres.length ? commonGenres.join(", ") : "Không"}</strong></div>
+        <div class="kpi-grid" style="grid-template-columns:repeat(3,1fr)">
+          <div class="kpi-card"><span>Độ tương đồng</span><strong>${Number(card.dataset.similarity).toFixed(3)}</strong></div>
+          <div class="kpi-card"><span>Người chung</span><strong>${card.dataset.common}</strong></div>
+          <div class="kpi-card"><span>Thể loại trùng</span><strong>${overlap.length ? overlap.join(", ") : "Ít"}</strong></div>
         </div>
       `;
       modal.classList.add("open");
@@ -161,47 +170,59 @@
 
   if (modal) {
     modal.addEventListener("click", (e) => {
-      if (e.target === modal || e.target.closest("[data-close-modal]")) {
+      if (e.target === modal || e.target.closest("[data-close-dna]")) {
         modal.classList.remove("open");
       }
     });
   }
 
-  // 5. Similarity Distribution Chart (if Chart.js loaded)
-  const canvas = document.getElementById("simChart");
-  if (canvas && window.Chart && cards.length) {
-    const topCards = cards.slice(0, 10);
-    const labels = topCards.map((c) => `#${c.dataset.rank}`);
-    const values = topCards.map((c) => Number(c.dataset.similarity));
-    new window.Chart(canvas, {
-      type: "bar",
-      data: {
-        labels,
-        datasets: [
-          {
-            label: "Độ tương đồng (Top 10)",
-            data: values,
-            backgroundColor: "rgba(124, 108, 255, 0.72)",
-            borderColor: "#22d3ee",
-            borderWidth: 1,
-            borderRadius: 6,
-          },
-        ],
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: { legend: { display: false } },
-        scales: {
-          x: { ticks: { color: "#9aa4b8" }, grid: { color: "rgba(255,255,255,0.05)" } },
-          y: {
-            beginAtZero: true,
-            max: 1,
-            ticks: { color: "#9aa4b8" },
-            grid: { color: "rgba(255,255,255,0.07)" },
-          },
-        },
-      },
+  // Blend AI client calculator
+  const blendBtn = document.querySelector("[data-run-blend]");
+  const blendOut = document.querySelector("[data-blend-output]");
+  if (blendBtn && blendOut) {
+    blendBtn.addEventListener("click", async () => {
+      const checked = Array.from(document.querySelectorAll("[data-blend-movie]:checked"));
+      if (!checked.length) {
+        blendOut.innerHTML = `<div class="panel-box">Hãy chọn ít nhất 1 phim để trộn gu.</div>`;
+        return;
+      }
+      blendOut.innerHTML = `<div class="panel-box">Đang tổng hợp gợi ý từ ${checked.length} phim...</div>`;
+      const scoreMap = new Map();
+      for (const el of checked) {
+        const id = el.value;
+        const res = await fetch(`/api/movies/${id}/similar?limit=15`);
+        if (!res.ok) continue;
+        const data = await res.json();
+        for (const r of data.recommendations || []) {
+          const prev = scoreMap.get(r.movie_id) || { ...r, totalSim: 0, hits: 0 };
+          prev.totalSim += Number(r.similarity || 0);
+          prev.hits += 1;
+          scoreMap.set(r.movie_id, prev);
+        }
+      }
+      const selectedIds = new Set(checked.map((c) => Number(c.value)));
+      const merged = Array.from(scoreMap.values())
+        .filter((x) => !selectedIds.has(x.movie_id))
+        .sort((a, b) => (b.totalSim * (1 + 0.15 * b.hits)) - (a.totalSim * (1 + 0.15 * a.hits)))
+        .slice(0, 12);
+
+      blendOut.innerHTML = `
+        <div class="section-bar"><h2>Kết quả Trộn gu AI</h2><span class="count-badge">${merged.length} phim</span></div>
+        <div class="poster-grid">
+          ${merged.map((m, i) => `
+            <a class="poster-card" href="/recommendations/${m.movie_id}">
+              <div class="poster-art">
+                <div class="poster-top"><span class="tag-rank">#${i + 1}</span><span class="tag-rating">★ ${Number(m.average_rating).toFixed(2)}</span></div>
+              </div>
+              <div class="poster-body">
+                <h3>${m.title}</h3>
+                <div class="poster-genres">${(m.genres || "").replaceAll("|", ", ")}</div>
+                <div class="poster-foot"><span>Khớp ${m.hits}/${checked.length} phim</span><span>Tổng ${m.totalSim.toFixed(2)}</span></div>
+              </div>
+            </a>
+          `).join("")}
+        </div>
+      `;
     });
   }
 })();

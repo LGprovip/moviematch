@@ -1,47 +1,77 @@
 {% extends "base.html" %}
-{% block title %}Tìm phim - MovieMatch{% endblock %}
+{% block title %}Khám phá - MovieMatch Studio{% endblock %}
 {% block content %}
-<section class="hero">
-  <p class="eyebrow">MovieLens Recommender</p>
-  <h1>Khám phá phim có gu đánh giá tương đồng</h1>
+<section class="cinema-hero">
+  <h1>Tìm bộ phim tiếp theo theo hợp gu với bạn</h1>
   <p class="lead">
-    Tìm theo tên phim để xem danh sách gợi ý tối ưu từ ma trận thưa đã chuẩn hóa theo mức độ khắt khe của từng người dùng.
+    Khám phá kho {{ stats.total_movies | default(9742) }} bộ phim MovieLens bằng thuật toán <strong>Adjusted Cosine</strong> kết hợp <strong>Significance Weighting</strong> — chọn một phim để xem mạng gợi ý, hoặc trộn nhiều phim yêu thích cùng lúc.
   </p>
-  <form class="search" method="get" action="/">
-    <input name="q" value="{{ query }}" placeholder="Ví dụ: Toy Story, Matrix, Inception..." required>
-    <button class="btn" type="submit">Tìm phim</button>
-  </form>
-</section>
-
-{% if query %}
-<section>
-  <div class="section-head">
-    <h2>Kết quả cho “{{ query }}”</h2>
-    <span class="section-meta">{{ movies | length }} phim</span>
+  <div class="search-box-wrap">
+    <form class="search-row" method="get" action="/" autocomplete="off">
+      <div class="search-field">
+        <input data-live-input name="q" value="{{ query }}" placeholder="Nhập tên phim... Ví dụ: Toy Story, Inception, Matrix, Dark Knight">
+        <button class="clear-btn" type="button" data-clear-input title="Xóa">×</button>
+      </div>
+      <button class="amber-btn" type="submit" style="padding:0 22px;font-size:0.95rem">Tìm phim</button>
+    </form>
+    <div class="suggest-dropdown" data-suggest-dropdown></div>
   </div>
-
-  {% if movies %}
-  <div class="grid">
-    {% for movie in movies %}
-    <a class="card" href="/recommendations/{{ movie.movie_id }}">
-      <div class="card-top">
-        <h3>{{ movie.title }}</h3>
-      </div>
-      <div class="genres">
-        {% for g in movie.genres.split('|')[:3] if g and g != '(no genres listed)' %}
-          <span class="genre-tag">{{ g }}</span>
-        {% endfor %}
-      </div>
-      <div class="meta-row">
-        <span class="rating-chip">★ {{ "%.2f" | format(movie.average_rating) }}/5</span>
-        <span>{{ movie.rating_count }} lượt đánh giá</span>
-      </div>
-    </a>
+  <div class="quick-row">
+    <span>Tìm nhanh:</span>
+    {% for kw in ['Toy Story', 'The Matrix', 'Inception', 'Interstellar', 'Spirited Away', 'Godfather'] %}
+      <a class="quick-pill" href="/?q={{ kw | urlencode }}">{{ kw }}</a>
     {% endfor %}
   </div>
-  {% else %}
-  <div class="empty-state">Không tìm thấy phim phù hợp với từ khóa này.</div>
-  {% endif %}
+  <div class="backdrop-badge">
+    <span>ĐANG HIỂN THỊ NỀN</span>
+    <strong>Pulp Fiction (1994)</strong>
+  </div>
 </section>
+
+<form class="filter-strip" method="get" action="/">
+  {% if query %}<input type="hidden" name="q" value="{{ query }}">{% endif %}
+  {% for g in ['ALL', 'Drama', 'Comedy', 'Thriller', 'Action', 'Romance', 'Adventure', 'Crime', 'Sci-Fi', 'Horror'] %}
+    <button class="genre-pill {% if genre == g %}active{% endif %}" type="submit" name="genre" value="{{ g }}">
+      {{ 'Tất cả thể loại' if g == 'ALL' else g }}
+    </button>
+  {% endfor %}
+  <select class="select-control" name="decade" onchange="this.form.submit()">
+    <option value="ALL" {% if decade == 'ALL' %}selected{% endif %}>Mọi thập kỷ</option>
+    <option value="2010" {% if decade == '2010' %}selected{% endif %}>2010s</option>
+    <option value="2000" {% if decade == '2000' %}selected{% endif %}>2000s</option>
+    <option value="1990" {% if decade == '1990' %}selected{% endif %}>1990s</option>
+    <option value="1980" {% if decade == '1980' %}selected{% endif %}>1980s</option>
+  </select>
+  <select class="select-control" name="sort" onchange="this.form.submit()">
+    <option value="popular" {% if sort == 'popular' %}selected{% endif %}>Phổ biến nhất</option>
+    <option value="rating" {% if sort == 'rating' %}selected{% endif %}>Điểm cao nhất</option>
+    <option value="title" {% if sort == 'title' %}selected{% endif %}>Tên A-Z</option>
+  </select>
+</form>
+
+<div class="section-bar">
+  <h2>{{ 'Kết quả cho "' ~ query ~ '"' if query else 'Phim nổi bật được đánh giá nhiều nhất' }}</h2>
+  <span class="count-badge">{{ movies | length }} phim</span>
+</div>
+
+{% if movies %}
+<div class="poster-grid">
+  {% for m in movies %}
+  <a class="poster-card" href="/recommendations/{{ m.movie_id }}">
+    <div class="poster-art">
+      <div class="poster-top">
+        <span class="tag-dark">{{ m.rating_count }} lượt</span>
+        <span class="tag-rating">★ {{ "%.2f" | format(m.average_rating) }}</span>
+      </div>
+    </div>
+    <div class="poster-body">
+      <h3>{{ m.title }}</h3>
+      <div class="poster-genres">{{ m.genres | replace('|', ' · ') }}</div>
+    </div>
+  </a>
+  {% endfor %}
+</div>
+{% else %}
+<div class="panel-box" style="text-align:center;color:var(--muted)">Không tìm thấy phim phù hợp.</div>
 {% endif %}
 {% endblock %}

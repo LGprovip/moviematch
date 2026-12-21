@@ -31,6 +31,33 @@ GET_SIMILAR_MOVIES = text("""
     LIMIT :limit
 """)
 
+FEATURED_MOVIES = text("""
+    SELECT movie_id, title, genres, average_rating, rating_count
+    FROM movies
+    WHERE rating_count >= 50
+    ORDER BY rating_count DESC, average_rating DESC
+    LIMIT :limit
+""")
+
+RANDOM_POPULAR_MOVIE = text("""
+    SELECT movie_id
+    FROM movies
+    WHERE movie_id IN (SELECT DISTINCT movie_id FROM movie_similarities)
+      AND rating_count >= 25
+    ORDER BY RANDOM()
+    LIMIT 1
+""")
+
+DATASET_STATS = text("""
+    SELECT
+        (SELECT COUNT(*) FROM movies) AS total_movies,
+        (SELECT COUNT(*) FROM movie_similarities) AS total_similarities,
+        (SELECT COUNT(DISTINCT movie_id) FROM movie_similarities) AS movies_with_recs,
+        (SELECT ROUND(AVG(average_rating)::numeric, 2) FROM movies WHERE rating_count > 0) AS avg_rating,
+        (SELECT COALESCE(SUM(rating_count), 0) FROM movies) AS total_ratings,
+        (SELECT COUNT(*) FROM users) AS total_users
+""")
+
 GET_USER_BY_EMAIL = text("""
     SELECT id, email, password_hash, created_at
     FROM users

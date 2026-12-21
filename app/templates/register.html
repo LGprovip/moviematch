@@ -1,21 +1,19 @@
 {% extends "base.html" %}
-{% block title %}Đăng ký - MovieMatch{% endblock %}
+{% block title %}Đăng ký - MovieMatch Studio{% endblock %}
 {% block content %}
-<section class="auth-card">
-  <p class="eyebrow">Tài khoản</p>
-  <h1>Đăng ký</h1>
-  {% if error %}
-    <div class="alert">{{ error }}</div>
-  {% endif %}
-  <form class="auth-form" method="post" action="/register">
+<section class="auth-box">
+  <div class="brand-sub" style="color:var(--accent-bright);font-weight:700">TÀI KHOẢN</div>
+  <h1 style="margin:6px 0 12px">Đăng ký</h1>
+  {% if error %}<div class="alert-err">{{ error }}</div>{% endif %}
+  <form method="post" action="/register">
     <label>Email</label>
     <input type="email" name="email" value="{{ email }}" required>
     <label>Mật khẩu (tối thiểu 8 ký tự)</label>
     <input type="password" name="password" minlength="8" required>
     <label>Nhập lại mật khẩu</label>
     <input type="password" name="password_confirm" minlength="8" required>
-    <button class="btn" type="submit">Tạo tài khoản</button>
+    <button class="amber-btn" type="submit" style="padding:12px;margin-top:6px">Tạo tài khoản</button>
   </form>
-  <p class="auth-switch">Đã có tài khoản? <a href="/login">Đăng nhập</a></p>
+  <p style="margin-top:16px;color:var(--muted);font-size:0.9rem">Đã có tài khoản? <a href="/login" style="color:var(--accent-bright)">Đăng nhập</a></p>
 </section>
 {% endblock %}

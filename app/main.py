@@ -12,10 +12,13 @@ from app.auth import get_current_user, router as auth_router
 from app.database import get_db
 from app.queries import (
     ADD_FAVORITE,
+    DATASET_STATS,
+    FEATURED_MOVIES,
     GET_MOVIE,
     GET_SIMILAR_MOVIES,
     IS_FAVORITE,
     LIST_USER_FAVORITES,
+    RANDOM_POPULAR_MOVIE,
     REMOVE_FAVORITE,
     SEARCH_MOVIES,
 )
@@ -24,9 +27,9 @@ from app.security import IS_HTTPS, SESSION_SECRET
 BASE_DIR = Path(__file__).resolve().parent
 
 app = FastAPI(
-    title="MovieMatch",
-    description="He thong goi y phim MovieLens theo item-item collaborative filtering.",
-    version="1.1.0",
+    title="MovieMatch Studio",
+    description="Cinema Recommender Studio - MovieLens item-item adjusted cosine.",
+    version="2.0.0",
 )
 
 app.add_middleware(
@@ -47,24 +50,109 @@ app.include_router(auth_router)
 def home(
     request: Request,
     q: str = Query(default="", max_length=100),
+    genre: str = Query(default="", max_length=40),
+    decade: str = Query(default="", max_length=16),
+    sort: str = Query(default="popular", max_length=20),
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user),
 ):
-    movies = []
     clean_query = q.strip()
     if clean_query:
-        movies = db.execute(
+        raw_movies = db.execute(
             SEARCH_MOVIES,
-            {"pattern": f"%{clean_query}%", "limit": 20},
+            {"pattern": f"%{clean_query}%", "limit": 48},
         ).mappings().all()
+    else:
+        raw_movies = db.execute(
+            FEATURED_MOVIES,
+            {"limit": 48},
+        ).mappings().all()
+
+    movies = [dict(m) for m in raw_movies]
+    if genre and genre != "ALL":
+        movies = [m for m in movies if genre.lower() in (m["genres"] or "").lower()]
+    if decade and decade != "ALL":
+        try:
+            d_start = int(decade)
+            filtered = []
+            for m in movies:
+                title = m["title"] or ""
+                if "(" in title and ")" in title:
+                    yr_str = title[title.rfind("(") + 1 : title.rfind(")")]
+                    yr_digits = "".join(ch for ch in yr_str if ch.isdigit())[:4]
+                    if len(yr_digits) == 4 and d_start <= int(yr_digits) < d_start + 10:
+                        filtered.append(m)
+            movies = filtered
+        except ValueError:
+            pass
+
+    if sort == "rating":
+        movies.sort(key=lambda m: (m["average_rating"], m["rating_count"]), reverse=True)
+    elif sort == "title":
+        movies.sort(key=lambda m: m["title"])
+    else:
+        movies.sort(key=lambda m: (m["rating_count"], m["average_rating"]), reverse=True)
+
+    stats = db.execute(DATASET_STATS).mappings().first()
 
     return templates.TemplateResponse(
         request=request,
         name="index.html",
         context={
             "query": clean_query,
-            "movies": movies,
+            "genre": genre or "ALL",
+            "decade": decade or "ALL",
+            "sort": sort,
+            "movies": movies[:24],
+            "stats": dict(stats) if stats else {},
             "current_user": current_user,
+            "active_tab": "explore",
+        },
+    )
+
+
+@app.get("/random", include_in_schema=False)
+def random_movie(db: Session = Depends(get_db)):
+    row = db.execute(RANDOM_POPULAR_MOVIE).mappings().first()
+    if not row:
+        return RedirectResponse(url="/", status_code=303)
+    return RedirectResponse(url=f"/recommendations/{row['movie_id']}", status_code=303)
+
+
+@app.get("/blend", response_class=HTMLResponse, include_in_schema=False)
+def blend_page(
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user),
+):
+    featured = db.execute(FEATURED_MOVIES, {"limit": 30}).mappings().all()
+    return templates.TemplateResponse(
+        request=request,
+        name="blend.html",
+        context={
+            "movies": [dict(m) for m in featured],
+            "current_user": current_user,
+            "active_tab": "blend",
+        },
+    )
+
+
+@app.get("/stats", response_class=HTMLResponse, include_in_schema=False)
+def stats_page(
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user),
+):
+    stats = db.execute(DATASET_STATS).mappings().first()
+    top_movies = db.execute(FEATURED_MOVIES, {"limit": 12}).mappings().all()
+    return templates.TemplateResponse(
+        request=request,
+        name="stats.html",
+        context={
+            "stats": dict(stats) if stats else {},
+            "top_movies": [dict(m) for m in top_movies],
+            "current_user": current_user,
+            "active_tab": "stats",
         },
     )
 
@@ -99,10 +187,11 @@ def recommendation_page(
         request=request,
         name="recommendations.html",
         context={
-            "movie": movie,
-            "recommendations": recommendations,
+            "movie": dict(movie),
+            "recommendations": [dict(r) for r in recommendations],
             "current_user": current_user,
             "is_favorite": is_favorite,
+            "active_tab": "explore",
         },
     )
 
@@ -154,7 +243,11 @@ def favorites_page(
     return templates.TemplateResponse(
         request=request,
         name="favorites.html",
-        context={"current_user": current_user, "favorites": favorites},
+        context={
+            "current_user": current_user,
+            "favorites": [dict(f) for f in favorites],
+            "active_tab": "favorites",
+        },
     )
 
 

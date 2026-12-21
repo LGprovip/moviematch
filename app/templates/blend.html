@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Trộn gu AI - MovieMatch Studio{% endblock %}
+{% block content %}
+<section class="cinema-hero" style="padding:28px">
+  <h1>Trộn gu AI nhiều phim</h1>
+  <p class="lead">Chọn 2–5 phim bạn thích rồi bấm <strong>Trộn gu ngay</strong> để tổng hợp các phim tương đồng nổi bật nhất.</p>
+  <div class="action-row">
+    <button class="amber-btn" type="button" data-run-blend>⚡ Trộn gu ngay</button>
+  </div>
+</section>
+<div class="poster-grid" style="margin-bottom:26px">
+  {% for m in movies %}
+  <label class="poster-card" style="min-height:auto;cursor:pointer">
+    <div class="poster-body">
+      <div style="display:flex;justify-content:space-between;gap:8px">
+        <input type="checkbox" value="{{ m.movie_id }}" data-blend-movie>
+        <span class="tag-rating">★ {{ "%.2f" | format(m.average_rating) }}</span>
+      </div>
+      <h3>{{ m.title }}</h3>
+      <div class="poster-genres">{{ m.genres | replace('|', ' · ') }}</div>
+    </div>
+  </label>
+  {% endfor %}
+</div>
+<div data-blend-output></div>
+{% endblock %}
