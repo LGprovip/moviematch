@@ -90,21 +90,31 @@ a { color: inherit; text-decoration: none; }
 .container { width: min(1240px, calc(100% - 32px)); margin: 0 auto; padding: 26px 0 64px; }
 
 .cinema-hero {
-  position: relative; overflow: hidden; border-radius: var(--radius-xl);
-  border: 1px solid var(--border); padding: 42px; margin-bottom: 22px;
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--border);
+  padding: 42px;
+  margin-bottom: 22px;
   background:
-    linear-gradient(90deg, rgba(8,9,12,0.95) 0%, rgba(8,9,12,0.78) 56%, rgba(8,9,12,0.45) 100%),
-    radial-gradient(circle at 78% 28%, rgba(245,158,11,0.22), transparent 52%),
-    var(--surface);
+    radial-gradient(circle at 80% 24%, rgba(245, 158, 11, 0.14), transparent 50%),
+    linear-gradient(180deg, rgba(20, 23, 32, 0.96), rgba(11, 13, 18, 0.99));
   box-shadow: var(--shadow);
 }
-.cinema-hero h1 { margin: 0 0 10px; font-size: clamp(2rem, 4.2vw, 3.15rem); line-height: 1.08; letter-spacing: -0.03em; }
-.cinema-hero .lead { margin: 0; max-width: 64ch; color: #cbd2df; font-size: 0.98rem; line-height: 1.55; }
-.backdrop-badge {
-  position: absolute; right: 18px; bottom: 16px;
-  padding: 7px 12px; border-radius: 10px;
-  background: rgba(8,9,12,0.78); border: 1px solid var(--border);
-  font-size: 0.72rem; color: var(--muted); text-align: right;
+
+.cinema-hero h1 {
+  margin: 0 0 10px;
+  font-size: clamp(2rem, 4.2vw, 3.15rem);
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+}
+
+.cinema-hero .lead {
+  margin: 0;
+  max-width: 64ch;
+  color: #cbd2df;
+  font-size: 0.98rem;
+  line-height: 1.55;
 }
 .backdrop-badge strong { display: block; color: var(--text); font-size: 0.8rem; }
 
