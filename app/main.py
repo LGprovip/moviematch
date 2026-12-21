@@ -56,6 +56,8 @@ def home(
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user),
 ):
+    if not current_user:
+        return RedirectResponse(url="/login", status_code=303)
     clean_query = q.strip()
     if clean_query:
         raw_movies = db.execute(
