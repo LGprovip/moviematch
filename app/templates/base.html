@@ -18,12 +18,19 @@
       </a>
       <div class="header-actions">
         {% if current_user %}
-          <span class="user-chip">{{ current_user.email }}</span>
+          {% set display_name = current_user.full_name or current_user.email.split('@')[0] %}
+          <span class="user-chip user-chip--profile">
+            <span class="user-avatar">{{ display_name[0] | upper }}</span>
+            <span>{{ display_name }}</span>
+          </span>
           <a class="ghost-btn" href="/">Khám phá</a>
           <a class="ghost-btn" href="/favorites">Tủ phim</a>
           <form method="post" action="/logout" style="margin:0">
             <button class="ghost-btn" type="submit">Đăng xuất</button>
           </form>
+        {% else %}
+          <a class="ghost-btn" href="/login">Đăng nhập</a>
+          <a class="amber-btn" href="/register">Đăng ký</a>
         {% endif %}
       </div>
     </div>
