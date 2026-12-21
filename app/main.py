@@ -53,29 +53,39 @@ def home(
     genre: str = Query(default="", max_length=40),
     decade: str = Query(default="", max_length=16),
     sort: str = Query(default="popular", max_length=20),
+    page: int = Query(default=1, ge=1),
+    per_page: int = Query(default=24, ge=12, le=120),
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user),
 ):
     if not current_user:
         return RedirectResponse(url="/login", status_code=303)
+
     clean_query = q.strip()
+    has_filter = bool(clean_query) or (genre and genre != "ALL") or (decade and decade != "ALL")
+    fetch_limit = 10000 if has_filter else 200
+
     if clean_query:
         raw_movies = db.execute(
             SEARCH_MOVIES,
-            {"pattern": f"%{clean_query}%", "limit": 48},
+            {"pattern": f"%{clean_query}%", "limit": fetch_limit},
         ).mappings().all()
     else:
         raw_movies = db.execute(
             FEATURED_MOVIES,
-            {"limit": 48},
+            {"limit": fetch_limit},
         ).mappings().all()
 
     movies = [dict(m) for m in raw_movies]
+
     if genre and genre != "ALL":
-        movies = [m for m in movies if genre.lower() in (m["genres"] or "").lower()]
+        genre_l = genre.lower()
+        movies = [m for m in movies if genre_l in (m["genres"] or "").lower()]
+
     if decade and decade != "ALL":
+        decade_clean = decade.rstrip("s").strip()
         try:
-            d_start = int(decade)
+            d_start = int(decade_clean)
             filtered = []
             for m in movies:
                 title = m["title"] or ""
@@ -95,6 +105,12 @@ def home(
     else:
         movies.sort(key=lambda m: (m["rating_count"], m["average_rating"]), reverse=True)
 
+    total_matched = len(movies)
+    total_pages = max(1, (total_matched + per_page - 1) // per_page)
+    page = min(page, total_pages)
+    start_idx = (page - 1) * per_page
+    paged_movies = movies[start_idx : start_idx + per_page]
+
     stats = db.execute(DATASET_STATS).mappings().first()
 
     return templates.TemplateResponse(
@@ -105,13 +121,16 @@ def home(
             "genre": genre or "ALL",
             "decade": decade or "ALL",
             "sort": sort,
-            "movies": movies[:24],
+            "movies": paged_movies,
+            "total_matched": total_matched,
+            "page": page,
+            "per_page": per_page,
+            "total_pages": total_pages,
             "stats": dict(stats) if stats else {},
             "current_user": current_user,
             "active_tab": "explore",
         },
     )
-
 
 @app.get("/random", include_in_schema=False)
 def random_movie(
