@@ -32,7 +32,7 @@ def main() -> None:
     with psycopg.connect(get_database_url()) as connection:
         with connection.cursor() as cursor:
             cursor.execute(SCHEMA_FILE.read_text(encoding="utf-8"))
-            cursor.execute("TRUNCATE movie_similarities, movies;")
+            cursor.execute("TRUNCATE movie_similarities, movies CASCADE;")
 
             copy_file(
                 cursor,
