@@ -25,20 +25,62 @@
     {% else %}
       <a class="btn-ghost" href="/login">Đăng nhập để lưu phim</a>
     {% endif %}
+    <button class="btn-ghost" type="button" data-copy-url>Sao chép link</button>
   </div>
 </section>
 
-<div class="section-head">
-  <h2>Phim tương tự</h2>
-  <span class="section-meta">{{ recommendations | length }} gợi ý</span>
-</div>
-
 {% if recommendations %}
-<div class="grid">
+<section class="panel-chart">
+  <div class="section-head" style="margin-top:0">
+    <h2>Phân bố độ tương đồng (Top 10)</h2>
+    <span class="section-meta" data-visible-count>{{ recommendations | length }} / {{ recommendations | length }} gợi ý</span>
+  </div>
+  <div class="chart-box">
+    <canvas id="simChart"></canvas>
+  </div>
+</section>
+
+<section class="toolbar">
+  <div class="toolbar-group">
+    <button class="filter-chip active" type="button" data-genre-filter="ALL">Tất cả</button>
+    {% for g in ['Action', 'Adventure', 'Animation', 'Comedy', 'Crime', 'Drama', 'Fantasy', 'Sci-Fi', 'Thriller'] %}
+      <button class="filter-chip" type="button" data-genre-filter="{{ g }}">{{ g }}</button>
+    {% endfor %}
+  </div>
+  <div class="toolbar-controls">
+    <label class="range-label">
+      Tương đồng ≥ <strong data-min-sim-value>0.00</strong>
+      <input type="range" min="0" max="0.8" step="0.02" value="0" data-min-sim>
+    </label>
+    <select class="select-input" data-sort-select>
+      <option value="rank">Sắp xếp: Thứ hạng</option>
+      <option value="similarity">Độ tương đồng cao nhất</option>
+      <option value="rating">Điểm TB cao nhất</option>
+      <option value="count">Nhiều lượt đánh giá nhất</option>
+    </select>
+    <div class="view-switch">
+      <button class="filter-chip active" type="button" data-view-toggle="grid">Lưới</button>
+      <button class="filter-chip" type="button" data-view-toggle="list">Bảng</button>
+    </div>
+  </div>
+</section>
+
+<div class="grid" data-rec-list data-source-title="{{ movie.title }}" data-source-genres="{{ movie.genres }}">
   {% for item in recommendations %}
   {% set pct = ((item.similarity if item.similarity > 0 else 0) * 100) | round(0) | int %}
   {% set pct = 100 if pct > 100 else pct %}
-  <a class="card" href="/recommendations/{{ item.movie_id }}">
+  <a
+    class="card"
+    href="/recommendations/{{ item.movie_id }}"
+    data-movie-card
+    data-rank="{{ item.rank }}"
+    data-title="{{ item.title }}"
+    data-genres="{{ item.genres }}"
+    data-similarity="{{ item.similarity }}"
+    data-common="{{ item.common_raters }}"
+    data-rating="{{ item.average_rating }}"
+    data-count="{{ item.rating_count }}"
+  >
     <div class="card-top">
       <h3>{{ item.title }}</h3>
       <span class="rank-pill">#{{ item.rank }}</span>
@@ -53,16 +95,26 @@
         <div class="sim-bar-fill" style="width: {{ pct }}%;"></div>
       </div>
       <div class="meta-row">
-        <span>Độ tương đồng {{ "%.3f" | format(item.similarity) }}</span>
+        <span>Tương đồng {{ "%.3f" | format(item.similarity) }}</span>
         <span>{{ item.common_raters }} người chung</span>
       </div>
     </div>
     <div class="meta-row">
       <span class="rating-chip">★ {{ "%.2f" | format(item.average_rating) }}/5</span>
-      <span>{{ item.rating_count }} lượt</span>
+      <button class="compare-btn" type="button" data-compare-btn>So sánh</button>
     </div>
   </a>
   {% endfor %}
+</div>
+
+<div class="modal-backdrop" data-compare-modal>
+  <div class="modal-card">
+    <div class="section-head" style="margin-top:0">
+      <h2>So sánh nhanh</h2>
+      <button class="btn-ghost" type="button" data-close-modal>Đóng</button>
+    </div>
+    <div data-compare-body></div>
+  </div>
 </div>
 {% else %}
 <div class="empty-state">Phim này chưa có đủ dữ liệu để tạo gợi ý đáng tin cậy.</div>
