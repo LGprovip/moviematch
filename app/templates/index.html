@@ -59,13 +59,21 @@
 
 <div class="section-bar">
   <div>
-    <h2>
+    <h2 id="section-title">
       {% if query %}
         Kết quả cho "{{ query }}"
-      {% elif has_filter %}
-        Kết quả khám phá
-      {% else %}
+      {% elif genre and genre != 'ALL' %}
+        Thể loại {{ genre }}
+      {% elif decade and decade != 'ALL' %}
+        {% if decade == 'classic' %}Phim kinh điển (&lt; 1980){% else %}Phim thập kỷ {{ decade }}s{% endif %}
+      {% elif sort == 'newest' %}
+        Phim mới nhất
+      {% elif sort == 'rating' %}
+        Phim điểm cao nhất
+      {% elif sort == 'popular' %}
         Phim phổ biến nhất
+      {% else %}
+        Khám phá phim
       {% endif %}
     </h2>
     <p class="section-sub" id="result-counter" style="margin:4px 0 0;color:var(--muted)">
@@ -86,7 +94,7 @@
       </div>
     </div>
     <div class="poster-body">
-      <h3>{{ m.title }}</h3>
+      <h3>{{ m.display_title | default(m.title) }}</h3>
       <div class="poster-genres">{{ m.genres | replace('|', ' · ') }}</div>
     </div>
   </a>
@@ -138,6 +146,8 @@
       .replaceAll(">", "&gt;")
       .replaceAll('"', "&quot;");
 
+  const formatDots = (n) => Number(n || 0).toLocaleString("de-DE");
+
   btn.addEventListener("click", async () => {
     const offset = Number(btn.dataset.offset || "0");
     const limit = Number(btn.dataset.limit || "24");
@@ -161,6 +171,7 @@
 
       const html = items.map((m) => {
         const rating = Number(m.average_rating || 0).toFixed(2);
+        const title = escapeHtml(m.display_title || m.title || "");
         const genres = escapeHtml((m.genres || "").replaceAll("|", " · "));
         return `
           <a class="poster-card" href="/recommendations/${encodeURIComponent(m.movie_id)}">
@@ -171,7 +182,7 @@
               </div>
             </div>
             <div class="poster-body">
-              <h3>${escapeHtml(m.title)}</h3>
+              <h3>${title}</h3>
               <div class="poster-genres">${genres}</div>
             </div>
           </a>
@@ -185,7 +196,7 @@
       btn.dataset.total = String(total);
 
       if (counter) {
-        counter.textContent = `Hiển thị ${nextOffset} / ${"{:,}".format(total) | replace(",", ".")} bộ phim phù hợp`;
+        counter.textContent = `Hiển thị ${nextOffset} / ${formatDots(total)} bộ phim phù hợp`;
       }
 
       if (!data.has_more || nextOffset >= total) {
