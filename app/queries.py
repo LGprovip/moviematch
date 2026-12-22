@@ -1,10 +1,16 @@
 from sqlalchemy import text
 
 SEARCH_MOVIES = text("""
-    SELECT movie_id, title, genres, average_rating, rating_count
-    FROM movies
-    WHERE LOWER(title) LIKE LOWER(:pattern)
-    ORDER BY rating_count DESC, average_rating DESC
+    SELECT
+        m.movie_id,
+        m.title,
+        m.genres,
+        COALESCE(s.rating_count, 0) AS rating_count,
+        COALESCE(s.average_rating, 0.0) AS average_rating
+    FROM movies m
+    LEFT JOIN movie_stats s ON s.movie_id = m.movie_id
+    WHERE m.title ILIKE :pattern
+    ORDER BY rating_count DESC, average_rating DESC, m.title ASC
     LIMIT :limit
 """)
 
@@ -32,10 +38,15 @@ GET_SIMILAR_MOVIES = text("""
 """)
 
 FEATURED_MOVIES = text("""
-    SELECT movie_id, title, genres, average_rating, rating_count
-    FROM movies
-    WHERE rating_count >= 50
-    ORDER BY rating_count DESC, average_rating DESC
+    SELECT
+        m.movie_id,
+        m.title,
+        m.genres,
+        COALESCE(s.rating_count, 0) AS rating_count,
+        COALESCE(s.average_rating, 0.0) AS average_rating
+    FROM movies m
+    LEFT JOIN movie_stats s ON s.movie_id = m.movie_id
+    ORDER BY rating_count DESC, average_rating DESC, m.title ASC
     LIMIT :limit
 """)
 

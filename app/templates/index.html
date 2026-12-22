@@ -69,10 +69,10 @@
       {% endif %}
     </h2>
     <p class="section-sub" id="result-counter" style="margin:4px 0 0;color:var(--muted)">
-      Hiển thị {{ movies | length }} / {{ matched_total }} bộ phim phù hợp
+      Hiển thị {{ movies | length }} / {{ "{:,}".format(matched_total) | replace(",", ".") }} bộ phim phù hợp
     </p>
   </div>
-  <span class="badge-count">{{ catalog_total }} phim</span>
+  <span class="badge-count">{{ "{:,}".format(matched_total) | replace(",", ".") }} phim</span>
 </div>
 
 {% if movies %}
@@ -185,7 +185,7 @@
       btn.dataset.total = String(total);
 
       if (counter) {
-        counter.textContent = `Hiển thị ${nextOffset} / ${total} bộ phim phù hợp`;
+        counter.textContent = `Hiển thị ${nextOffset} / ${"{:,}".format(total) | replace(",", ".")} bộ phim phù hợp`;
       }
 
       if (!data.has_more || nextOffset >= total) {
