@@ -146,6 +146,47 @@
     font-weight: 600;
   }
 
+  .fallback-callout {
+    margin-bottom: 18px;
+    padding: 14px 18px;
+    border-radius: 14px;
+    background: linear-gradient(90deg, rgba(168, 85, 247, 0.14) 0%, rgba(15, 23, 42, 0.72) 55%);
+    border: 1px solid rgba(192, 132, 252, 0.28);
+    border-left: 4px solid #c084fc;
+  }
+
+  .fallback-callout__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 6px;
+  }
+
+  .fallback-callout__badge {
+    font-size: 0.74rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #f3e8ff;
+    background: rgba(168, 85, 247, 0.32);
+    border: 1px solid rgba(216, 180, 254, 0.35);
+    padding: 2px 9px;
+    border-radius: 999px;
+  }
+
+  .fallback-callout__meta {
+    font-size: 0.82rem;
+    color: var(--muted, #94a3b8);
+  }
+
+  .fallback-callout__body {
+    margin: 0;
+    font-size: 0.9rem;
+    line-height: 1.55;
+    color: var(--text, #e2e8f0);
+  }
+
   @media (max-width: 960px) {
     .detail-hero-v2 {
       grid-template-columns: 1fr;
@@ -213,7 +254,11 @@
   <aside class="detail-aside">
     <h3>Hồ sơ gợi ý</h3>
     <p>
-      So sánh mức độ đồng điệu giữa các khán giả chung lịch sử chấm điểm, có xét trọng số độ tin cậy theo số lượt đánh giá chung.
+      {% if is_fallback %}
+        Đang chạy chế độ dự phòng theo <strong>Bayesian Weighted Rating</strong> do phim gốc chưa đủ lượt chấm điểm chung.
+      {% else %}
+        So sánh mức độ đồng điệu giữa các khán giả chung lịch sử chấm điểm, có xét trọng số độ tin cậy theo số lượt đánh giá chung.
+      {% endif %}
     </p>
     <div class="detail-kv">
       <div>
@@ -225,12 +270,30 @@
         <span>{{ genre_list | length }}</span>
       </div>
       <div>
+        <span>Chế độ gợi ý</span>
+        <span>{% if is_fallback %}Cold-Start Fallback{% else %}Adjusted Cosine{% endif %}</span>
+      </div>
+      <div>
         <span>Danh sách gợi ý</span>
         <span>{{ recommendations | length }} phim</span>
       </div>
     </div>
   </aside>
 </section>
+
+{% if is_fallback %}
+<div class="fallback-callout" role="status">
+  <div class="fallback-callout__head">
+    <span class="fallback-callout__badge">Cold-Start Fallback</span>
+    <span class="fallback-callout__meta">Chế độ dự phòng khi thiếu dữ liệu cộng tác</span>
+  </div>
+  <p class="fallback-callout__body">
+    Phim này có ít lượt đánh giá trong MovieLens nên chưa đủ cặp người xem chung cho ma trận
+    <strong>Adjusted Cosine</strong>. Hệ thống chuyển sang đề xuất các phim cùng thể loại nổi bật theo
+    <strong>Bayesian Weighted Rating</strong>.
+  </p>
+</div>
+{% endif %}
 
 <div class="sub-tabs">
   <button class="genre-pill active" type="button" data-rec-tab="cards">Danh sách thẻ ({{ recommendations | length }})</button>
@@ -261,9 +324,15 @@
         </div>
         <h3>{{ r.display_title | default(r.title) }}</h3>
         <div class="poster-genres">{{ r.genres | replace('|', ' · ') }}</div>
-        <div class="sim-track"><div class="sim-fill" style="width:{{ pct }}%"></div></div>
+        {% if not is_fallback %}
+          <div class="sim-track"><div class="sim-fill" style="width:{{ pct }}%"></div></div>
+        {% endif %}
         <div class="poster-foot">
-          <span>Sim {{ "%.3f" | format(r.similarity) }}</span>
+          {% if is_fallback %}
+            <span>Fallback · {{ r.rating_count }} lượt</span>
+          {% else %}
+            <span>Sim {{ "%.3f" | format(r.similarity) }}</span>
+          {% endif %}
           <button class="quick-pill" type="button" data-dna-btn style="padding:2px 7px;cursor:pointer">DNA</button>
         </div>
       </div>

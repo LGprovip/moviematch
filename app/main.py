@@ -49,6 +49,35 @@ app.include_router(auth_router)
 _YEAR_RE = re.compile(r"\((\d{4})\)\s*$")
 _VALID_SORTS = {"popular", "rating", "newest"}
 
+FALLBACK_SIMILAR_MOVIES = text("""
+    SELECT
+        m.movie_id,
+        m.title,
+        m.genres,
+        COALESCE(m.average_rating, 0.0) AS average_rating,
+        COALESCE(m.rating_count, 0) AS rating_count,
+        0.0::float AS similarity,
+        0::int AS common_raters,
+        ROW_NUMBER() OVER (
+            ORDER BY
+                (
+                    (COALESCE(m.rating_count, 0)::float / (COALESCE(m.rating_count, 0) + 25.0))
+                    * COALESCE(m.average_rating, 0.0)
+                    + (25.0 / (COALESCE(m.rating_count, 0) + 25.0)) * 3.5
+                ) DESC,
+                COALESCE(m.rating_count, 0) DESC,
+                m.title ASC
+        ) AS rank
+    FROM movies AS m
+    WHERE m.movie_id != :movie_id
+      AND COALESCE(m.rating_count, 0) >= 10
+      AND (
+          :primary_genre = ''
+          OR m.genres ILIKE :genre_pattern
+      )
+    LIMIT :limit
+""")
+
 
 def _extract_year(title: str | None) -> int | None:
     if not title:
@@ -169,6 +198,63 @@ def _filter_and_sort_movies(
         )
 
     return movies, len(movies)
+
+
+def _get_recommendations_with_fallback(
+    db: Session,
+    *,
+    movie_id: int,
+    genres: str | None,
+    limit: int = 20,
+) -> tuple[list[dict], bool]:
+    rows = (
+        db.execute(
+            GET_SIMILAR_MOVIES,
+            {"movie_id": movie_id, "limit": limit},
+        )
+        .mappings()
+        .all()
+    )
+    if rows:
+        return [dict(r) for r in rows], False
+
+    genre_parts = [
+        g.strip()
+        for g in (genres or "").split("|")
+        if g.strip() and g.strip() != "(no genres listed)"
+    ]
+    primary_genre = genre_parts[0] if genre_parts else ""
+    fallback_rows = (
+        db.execute(
+            FALLBACK_SIMILAR_MOVIES,
+            {
+                "movie_id": movie_id,
+                "primary_genre": primary_genre,
+                "genre_pattern": f"%{primary_genre}%",
+                "limit": min(limit, 12),
+            },
+        )
+        .mappings()
+        .all()
+    )
+    if fallback_rows:
+        return [dict(r) for r in fallback_rows], True
+
+    # Dự phòng cuối cùng nếu thể loại đặc thù không có đủ phim >= 10 lượt đánh giá
+    broad_rows = (
+        db.execute(
+            FALLBACK_SIMILAR_MOVIES,
+            {
+                "movie_id": movie_id,
+                "primary_genre": "",
+                "genre_pattern": "%",
+                "limit": min(limit, 12),
+            },
+        )
+        .mappings()
+        .all()
+    )
+    return [dict(r) for r in broad_rows], bool(broad_rows)
 
 
 @app.get("/", response_class=HTMLResponse, include_in_schema=False)
@@ -297,10 +383,13 @@ def recommendation_page(
     if movie is None:
         raise HTTPException(status_code=404, detail="Khong tim thay phim.")
 
-    recommendations = db.execute(
-        GET_SIMILAR_MOVIES,
-        {"movie_id": movie_id, "limit": 20},
-    ).mappings().all()
+    movie_dict = dict(movie)
+    recommendations, is_fallback = _get_recommendations_with_fallback(
+        db,
+        movie_id=movie_id,
+        genres=movie_dict.get("genres"),
+        limit=20,
+    )
 
     is_favorite = False
     if current_user:
@@ -316,8 +405,9 @@ def recommendation_page(
         request=request,
         name="recommendations.html",
         context={
-            "movie": dict(movie),
-            "recommendations": [dict(r) for r in recommendations],
+            "movie": movie_dict,
+            "recommendations": recommendations,
+            "is_fallback": is_fallback,
             "current_user": current_user,
             "is_favorite": is_favorite,
             "active_tab": "explore",
@@ -439,13 +529,17 @@ def similar_movies_api(
     if movie is None:
         raise HTTPException(status_code=404, detail="Khong tim thay phim.")
 
-    rows = db.execute(
-        GET_SIMILAR_MOVIES,
-        {"movie_id": movie_id, "limit": limit},
-    ).mappings().all()
+    movie_dict = dict(movie)
+    rows, is_fallback = _get_recommendations_with_fallback(
+        db,
+        movie_id=movie_id,
+        genres=movie_dict.get("genres"),
+        limit=limit,
+    )
     return {
-        "movie": dict(movie),
-        "recommendations": [dict(row) for row in rows],
+        "movie": movie_dict,
+        "is_fallback": is_fallback,
+        "recommendations": rows,
     }
 
 
