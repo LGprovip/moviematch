@@ -28,11 +28,11 @@
   </div>
   <div class="quick-row">
     <span>Tìm nhanh:</span>
-    {% for kw in ['Toy Story', 'The Matrix', 'Inception', 'Interstellar', 'Spirited Away', 'Godfather'] %}
+    {% for kw in ['Toy Story', 'The Matrix', 'Inception', 'Interstellar'] %}
       <a class="quick-pill" href="/?q={{ kw | urlencode }}">{{ kw }}</a>
     {% endfor %}
   </div>
-  
+
 </section>
 
 <form class="filter-strip" method="get" action="/">
