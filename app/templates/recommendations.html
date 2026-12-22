@@ -1,98 +1,215 @@
-{% extends "base.html" %}
-{% block title %}Gợi ý cho {{ movie.title }} - MovieMatch Studio{% endblock %}
-{% block content %}
-<div style="margin-bottom:14px;color:var(--muted);font-size:0.86rem">
-  <a href="/">← Quay lại Khám phá</a> / Chi tiết &amp; Mạng gợi ý
-</div>
+<style>
+  .movie-detail-card {
+    background: linear-gradient(145deg, #151722 0%, #10121a 100%);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 20px;
+    padding: 28px 32px;
+    margin-bottom: 24px;
+    display: grid;
+    grid-template-columns: minmax(0, 1.65fr) minmax(260px, 0.9fr);
+    gap: 28px;
+    align-items: start;
+  }
+  .md-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 14px;
+    align-items: center;
+  }
+  .md-id {
+    background: rgba(124, 58, 237, 0.22);
+    border: 1px solid rgba(167, 139, 250, 0.35);
+    color: #c4b5fd;
+    font-size: 0.78rem;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 999px;
+  }
+  .md-genre {
+    background: rgba(236, 72, 153, 0.14);
+    border: 1px solid rgba(244, 114, 182, 0.3);
+    color: #f9a8d4;
+    font-size: 0.78rem;
+    font-weight: 600;
+    padding: 4px 11px;
+    border-radius: 999px;
+  }
+  .md-title {
+    margin: 0 0 10px;
+    font-size: clamp(1.75rem, 2.8vw, 2.5rem);
+    line-height: 1.18;
+    font-weight: 800;
+    color: #f8fafc;
+    word-break: keep-all;
+  }
+  .md-subtitle {
+    margin: 0 0 22px;
+    color: #94a3b8;
+    font-size: 0.95rem;
+    line-height: 1.55;
+    max-width: 68ch;
+  }
+  .md-stats {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 22px;
+  }
+  .md-stat-box {
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 14px;
+    padding: 14px 16px;
+  }
+  .md-stat-label {
+    font-size: 0.78rem;
+    color: #94a3b8;
+    margin-bottom: 6px;
+  }
+  .md-stat-val {
+    font-size: 1.35rem;
+    font-weight: 800;
+    color: #f8fafc;
+    line-height: 1.2;
+  }
+  .md-stat-val .star {
+    color: #fbbf24;
+  }
+  .md-stat-val small {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: #64748b;
+  }
+  .md-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+  }
+  .md-btn-primary {
+    background: linear-gradient(135deg, #ec4899 0%, #a855f7 100%);
+    color: #fff;
+    border: none;
+    border-radius: 12px;
+    padding: 11px 20px;
+    font-size: 0.92rem;
+    font-weight: 700;
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .md-btn-secondary {
+    background: rgba(255, 255, 255, 0.05);
+    color: #e2e8f0;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 12px;
+    padding: 11px 18px;
+    font-size: 0.92rem;
+    font-weight: 600;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .md-side-panel {
+    background: rgba(15, 23, 42, 0.65);
+    border: 1px solid rgba(148, 163, 184, 0.16);
+    border-radius: 16px;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .md-side-title {
+    margin: 0;
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: #e2e8f0;
+  }
+  .md-side-text {
+    margin: 0;
+    font-size: 0.88rem;
+    color: #94a3b8;
+    line-height: 1.55;
+  }
+  .md-side-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.85rem;
+    padding-top: 10px;
+    border-top: 1px solid rgba(255, 255, 255, 0.07);
+  }
+  .md-side-row span:first-child { color: #94a3b8; }
+  .md-side-row span:last-child { color: #f1f5f9; font-weight: 600; }
+  @media (max-width: 900px) {
+    .movie-detail-card { grid-template-columns: 1fr; padding: 20px; }
+    .md-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+</style>
 
-<section class="detail-hero">
+{% set year_match = movie.title.split('(')[-1].replace(')', '') if '(' in movie.title and ')' in movie.title else '—' %}
+<section class="movie-detail-card">
   <div>
-    <div class="quick-row" style="margin-top:0">
-      <span class="tag-rank">#{{ movie.movie_id }}</span>
-      {% for g in movie.genres.split('|') if g and g != '(no genres listed)' %}
-        <span class="genre-pill active" style="padding:4px 10px;font-size:0.76rem">{{ g }}</span>
+    <div class="md-badges">
+      <span class="md-id">#{{ movie.movie_id }}</span>
+      {% for g in (movie.genres or '').split('|') if g %}
+        <span class="md-genre">{{ g }}</span>
       {% endfor %}
     </div>
-    <h1 style="margin:10px 0 8px;font-size:clamp(1.7rem,3.4vw,2.5rem)">{{ movie.title }}</h1>
-    <p class="lead">Gợi ý dựa trên người dùng có cùng lịch sử đánh giá đã chuẩn hóa trung bình (Adjusted Cosine + Significance Weighting).</p>
 
-    <div class="kpi-grid">
-      <div class="kpi-card"><span>Điểm trung bình</span><strong>★ {{ "%.2f" | format(movie.average_rating) }} / 5.0</strong></div>
-      <div class="kpi-card"><span>Lượt đánh giá</span><strong>{{ movie.rating_count }}</strong></div>
-      <div class="kpi-card"><span>Phim tương tự</span><strong>{{ recommendations | length }}</strong></div>
-      <div class="kpi-card"><span>Movie ID</span><strong>#{{ movie.movie_id }}</strong></div>
-    </div>
+    <h1 class="md-title">{{ movie.display_title | default(movie.title) }}</h1>
+    <p class="md-subtitle">
+      Hồ sơ phim từ bộ dữ liệu MovieLens. Danh sách bên dưới được xếp hạng bằng mô hình gợi ý dựa trên hành vi đánh giá tương đồng giữa các khán giả.
+    </p>
 
-    <div class="action-row">
-      {% if current_user %}
-        <form method="post" action="/favorites/{{ movie.movie_id }}/toggle" style="margin:0">
-          <button class="amber-btn" type="submit">
-            {% if is_favorite %}✓ Đã lưu vào Tủ phim{% else %}★ Lưu vào Tủ phim{% endif %}
-          </button>
-        </form>
-      {% else %}
-        <a class="amber-btn" href="/login">Đăng nhập để lưu Tủ phim</a>
-      {% endif %}
-      <a class="ghost-btn" href="/blend">🎛 Mở Trộn gu AI</a>
-      <button class="ghost-btn" type="button" data-copy-link>Sao chép link</button>
-    </div>
-  </div>
-</section>
-
-<div class="sub-tabs">
-  <button class="genre-pill active" type="button" data-rec-tab="cards">Danh sách thẻ ({{ recommendations | length }})</button>
-  <button class="genre-pill" type="button" data-rec-tab="graph">Bản đồ Mạng Tương Đồng</button>
-</div>
-
-<div data-view-cards>
-  {% if recommendations %}
-  <div class="poster-grid" data-rec-list data-source-title="{{ movie.title }}" data-source-genres="{{ movie.genres }}">
-    {% for r in recommendations %}
-    {% set pct = ((r.similarity if r.similarity > 0 else 0) * 100) | round(0) | int %}
-    {% set pct = 100 if pct > 100 else pct %}
-    <a
-      class="poster-card"
-      href="/recommendations/{{ r.movie_id }}"
-      data-movie-card
-      data-rank="{{ r.rank }}"
-      data-title="{{ r.title }}"
-      data-genres="{{ r.genres }}"
-      data-similarity="{{ r.similarity }}"
-      data-common="{{ r.common_raters }}"
-    >
-      <span class="card-watermark">#{{ r.rank }}</span>
-      <div class="poster-body">
-        <div class="card-meta-top">
-          <span class="tag-rank">#{{ r.rank }}</span>
-          <span class="tag-rating">★ {{ "%.2f" | format(r.average_rating) }}</span>
-        </div>
-        <h3>{{ r.title }}</h3>
-        <div class="poster-genres">{{ r.genres | replace('|', ' · ') }}</div>
-        <div class="sim-track"><div class="sim-fill" style="width:{{ pct }}%"></div></div>
-        <div class="poster-foot">
-          <span>Sim {{ "%.3f" | format(r.similarity) }}</span>
-          <button class="quick-pill" type="button" data-dna-btn style="padding:2px 7px;cursor:pointer">DNA</button>
-        </div>
+    <div class="md-stats">
+      <div class="md-stat-box">
+        <div class="md-stat-label">Điểm trung bình</div>
+        <div class="md-stat-val"><span class="star">★</span> {{ "%.2f" | format(movie.average_rating) }} <small>/ 5.0</small></div>
       </div>
-    </a>
-    {% endfor %}
-  </div>
-  {% else %}
-  <div class="panel-box" style="text-align:center;color:var(--muted)">Phim này chưa đủ dữ liệu chung để tạo gợi ý.</div>
-  {% endif %}
-</div>
-
-<div class="panel-box" data-view-graph style="display:none">
-  <canvas id="networkCanvas"></canvas>
-</div>
-
-<div class="modal-backdrop" data-dna-modal>
-  <div class="modal-panel">
-    <div class="section-bar">
-      <h2>So sánh DNA phim</h2>
-      <button class="ghost-btn" type="button" data-close-dna>Đóng</button>
+      <div class="md-stat-box">
+        <div class="md-stat-label">Lượt đánh giá</div>
+        <div class="md-stat-val">{{ movie.rating_count }}</div>
+      </div>
+      <div class="md-stat-box">
+        <div class="md-stat-label">Năm phát hành</div>
+        <div class="md-stat-val">{{ year_match }}</div>
+      </div>
+      <div class="md-stat-box">
+        <div class="md-stat-label">Phim tương tự</div>
+        <div class="md-stat-val">{{ recommendations | length }}</div>
+      </div>
     </div>
-    <div data-dna-body></div>
+
+    <div class="md-actions">
+      <form method="post" action="/favorites/{{ movie.movie_id }}/toggle" style="margin:0">
+        <button type="submit" class="md-btn-primary">
+          {% if is_favorite %}✓ Đã lưu trong Tủ phim{% else %}★ Lưu vào Tủ phim{% endif %}
+        </button>
+      </form>
+      <a class="md-btn-secondary" href="/blend?seed={{ movie.movie_id }}">⚡ Mở Trộn gu AI</a>
+    </div>
   </div>
-</div>
-{% endblock %}
+
+  <aside class="md-side-panel">
+    <h3 class="md-side-title">Thông tin gợi ý AI</h3>
+    <p class="md-side-text">
+      Sử dụng <strong>Adjusted Cosine</strong> kết hợp <strong>Significance Weighting</strong> để tìm các bộ phim có tệp khán giả chấm điểm đồng điệu nhất.
+    </p>
+    <div class="md-side-row">
+      <span>Mã MovieLens</span>
+      <span>#{{ movie.movie_id }}</span>
+    </div>
+    <div class="md-side-row">
+      <span>Số thể loại</span>
+      <span>{{ (movie.genres or '').split('|') | select | list | length }} thể loại</span>
+    </div>
+    <div class="md-side-row">
+      <span>Độ phủ gợi ý</span>
+      <span>{{ recommendations | length }} phim liên quan</span>
+    </div>
+  </aside>
+</section>
