@@ -64,6 +64,19 @@ def _extract_year(title: str | None) -> int | None:
     return None
 
 
+def _search_patterns(query: str) -> tuple[str, str]:
+    q = " ".join(query.strip().split())
+    pattern = f"%{q}%"
+    lower = q.lower()
+    for article in ("the ", "a ", "an "):
+        if lower.startswith(article):
+            base = q[len(article) :].strip()
+            cap_article = q[: len(article) - 1]
+            inverted = f"%{base}, {cap_article}%"
+            return pattern, inverted
+    return pattern, pattern
+
+
 def _filter_and_sort_movies(
     db: Session,
     *,
@@ -77,13 +90,17 @@ def _filter_and_sort_movies(
     clean_decade = (decade or "ALL").strip()
     clean_sort = sort if sort in _VALID_SORTS else "popular"
 
-    # Kéo đủ catalog để lọc chính xác trước khi phân trang (nếu queries.py chặn LIMIT nhỏ thì mở rộng ở SQL)
     fetch_limit = 50000
     if clean_query:
+        pattern, pattern_inverted = _search_patterns(clean_query)
         raw_movies = (
             db.execute(
                 SEARCH_MOVIES,
-                {"pattern": f"%{clean_query}%", "limit": fetch_limit},
+                {
+                    "pattern": pattern,
+                    "pattern_inverted": pattern_inverted,
+                    "limit": fetch_limit,
+                },
             )
             .mappings()
             .all()
@@ -396,10 +413,19 @@ def search_movies_api(
     limit: int = Query(default=10, ge=1, le=50),
     db: Session = Depends(get_db),
 ):
-    rows = db.execute(
-        SEARCH_MOVIES,
-        {"pattern": f"%{q.strip()}%", "limit": limit},
-    ).mappings().all()
+    pattern, pattern_inverted = _search_patterns(q)
+    rows = (
+        db.execute(
+            SEARCH_MOVIES,
+            {
+                "pattern": pattern,
+                "pattern_inverted": pattern_inverted,
+                "limit": limit,
+            },
+        )
+        .mappings()
+        .all()
+    )
     return [dict(row) for row in rows]
 
 
