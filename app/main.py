@@ -93,6 +93,14 @@ def _extract_year(title: str | None) -> int | None:
     return None
 
 
+def _bayesian_score(movie: dict, m: float = 25.0, c: float = 3.5) -> float:
+    v = float(movie.get("rating_count") or 0)
+    r = float(movie.get("average_rating") or 0.0)
+    if v <= 0:
+        return 0.0
+    return (v / (v + m)) * r + (m / (v + m)) * c
+
+
 def _search_patterns(query: str) -> tuple[str, str]:
     q = " ".join(query.strip().split())
     pattern = f"%{q}%"
@@ -172,8 +180,11 @@ def _filter_and_sort_movies(
                 pass
 
     if clean_sort == "rating":
+        min_votes = 20
+        movies = [m for m in movies if int(m.get("rating_count") or 0) >= min_votes]
         movies.sort(
             key=lambda m: (
+                _bayesian_score(m, m=25.0, c=3.5),
                 float(m.get("average_rating") or 0.0),
                 int(m.get("rating_count") or 0),
             ),
