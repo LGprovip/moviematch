@@ -8,8 +8,8 @@ SEARCH_MOVIES = text("""
         COALESCE(rating_count, 0) AS rating_count,
         COALESCE(average_rating, 0.0) AS average_rating
     FROM movies
-    WHERE m.title ILIKE :pattern
-        OR m.title ILIKE :pattern_inverted
+    WHERE movies.title ILIKE :pattern
+        OR movies.title ILIKE :pattern_inverted
     ORDER BY COALESCE(rating_count, 0) DESC, COALESCE(average_rating, 0.0) DESC, title ASC
     LIMIT :limit
 """)
