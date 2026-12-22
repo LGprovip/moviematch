@@ -100,118 +100,17 @@
   </a>
   {% endfor %}
 </div>
-
-<div class="load-more-wrap" style="display:flex;flex-direction:column;align-items:center;gap:12px;margin-top:24px">
-  {% if (movies | length) < matched_total %}
-    <button
-      type="button"
-      class="ghost-btn"
-      id="load-more-btn"
-      data-offset="{{ movies | length }}"
-      data-total="{{ matched_total }}"
-      data-q="{{ query }}"
-      data-genre="{{ genre }}"
-      data-decade="{{ decade }}"
-      data-sort="{{ sort }}"
-      data-limit="{{ current_per_page }}"
-    >
-      Tải thêm phim
-    </button>
+{% if pages_total > 1 %}
+<div class="pagination-bar" style="display:flex;align-items:center;justify-content:center;gap:12px;margin-top:24px">
+  {% if current_page > 1 %}
+    <a class="ghost-btn" href="/?q={{ query | urlencode }}&genre={{ genre | urlencode }}&decade={{ decade | urlencode }}&sort={{ sort | urlencode }}&page={{ current_page - 1 }}&per_page={{ current_per_page }}">← Trang trước</a>
   {% endif %}
-
-  {% if pages_total > 1 %}
-  <div class="pagination-bar" style="display:flex;align-items:center;justify-content:center;gap:12px">
-    {% if current_page > 1 %}
-      <a class="ghost-btn" href="/?q={{ query | urlencode }}&genre={{ genre | urlencode }}&decade={{ decade | urlencode }}&sort={{ sort | urlencode }}&page={{ current_page - 1 }}&per_page={{ current_per_page }}">← Trang trước</a>
-    {% endif %}
-    <span class="badge-count">Trang {{ current_page }} / {{ pages_total }}</span>
-    {% if current_page < pages_total %}
-      <a class="ghost-btn" href="/?q={{ query | urlencode }}&genre={{ genre | urlencode }}&decade={{ decade | urlencode }}&sort={{ sort | urlencode }}&page={{ current_page + 1 }}&per_page={{ current_per_page }}">Trang sau →</a>
-    {% endif %}
-  </div>
+  <span class="badge-count">Trang {{ current_page }} / {{ pages_total }}</span>
+  {% if current_page < pages_total %}
+    <a class="ghost-btn" href="/?q={{ query | urlencode }}&genre={{ genre | urlencode }}&decade={{ decade | urlencode }}&sort={{ sort | urlencode }}&page={{ current_page + 1 }}&per_page={{ current_per_page }}">Trang sau →</a>
   {% endif %}
 </div>
-
-<script>
-(() => {
-  const btn = document.getElementById("load-more-btn");
-  const grid = document.getElementById("poster-grid");
-  const counter = document.getElementById("result-counter");
-  if (!btn || !grid) return;
-
-  const escapeHtml = (str) =>
-    String(str ?? "")
-      .replaceAll("&", "&amp;")
-      .replaceAll("<", "&lt;")
-      .replaceAll(">", "&gt;")
-      .replaceAll('"', "&quot;");
-
-  const formatDots = (n) => Number(n || 0).toLocaleString("de-DE");
-
-  btn.addEventListener("click", async () => {
-    const offset = Number(btn.dataset.offset || "0");
-    const limit = Number(btn.dataset.limit || "24");
-    const params = new URLSearchParams({
-      q: btn.dataset.q || "",
-      genre: btn.dataset.genre || "ALL",
-      decade: btn.dataset.decade || "ALL",
-      sort: btn.dataset.sort || "popular",
-      offset: String(offset),
-      limit: String(limit),
-    });
-
-    btn.disabled = true;
-    btn.textContent = "Đang tải...";
-
-    try {
-      const res = await fetch(`/api/movies/explore?${params.toString()}`);
-      if (!res.ok) throw new Error("Fetch failed");
-      const data = await res.json();
-      const items = data.movies || [];
-
-      const html = items.map((m) => {
-        const rating = Number(m.average_rating || 0).toFixed(2);
-        const title = escapeHtml(m.display_title || m.title || "");
-        const genres = escapeHtml((m.genres || "").replaceAll("|", " · "));
-        return `
-          <a class="poster-card" href="/recommendations/${encodeURIComponent(m.movie_id)}">
-            <div class="poster-art">
-              <div class="poster-top">
-                <span class="tag-dark">${escapeHtml(m.rating_count ?? 0)} lượt</span>
-                <span class="tag-rating">★ ${rating}</span>
-              </div>
-            </div>
-            <div class="poster-body">
-              <h3>${title}</h3>
-              <div class="poster-genres">${genres}</div>
-            </div>
-          </a>
-        `;
-      }).join("");
-
-      grid.insertAdjacentHTML("beforeend", html);
-      const nextOffset = offset + items.length;
-      const total = Number(data.total_matched ?? btn.dataset.total ?? nextOffset);
-      btn.dataset.offset = String(nextOffset);
-      btn.dataset.total = String(total);
-
-      if (counter) {
-        counter.textContent = `Hiển thị ${nextOffset} / ${formatDots(total)} bộ phim phù hợp`;
-      }
-
-      if (!data.has_more || nextOffset >= total) {
-        btn.remove();
-      } else {
-        btn.disabled = false;
-        btn.textContent = "Tải thêm phim";
-      }
-    } catch {
-      btn.disabled = false;
-      btn.textContent = "Thử tải lại";
-    }
-  });
-})();
-</script>
+{% endif %}
 {% else %}
 <div class="panel-box" style="text-align:center;color:var(--muted)">Không tìm thấy phim phù hợp.</div>
 {% endif %}
